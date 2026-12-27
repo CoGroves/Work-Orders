@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3C4B23">
+<link rel="icon" href="icon-192.png">
+<title>Make a Well Plug Job Link</title>
+<style>
+/* Office page: turn a Site Work Order workbook into a job link for the iPad Well Abandonment form.
+   The workbook is read in this browser only. Nothing is uploaded. */
+:root{--bg:#f5f6f0;--card:#fff;--ink:#1f2617;--mute:#5d6652;--line:#d6dcc8;--dark:#3C4B23;--deep:#476320;--mid:#628233;--leaf:#97B06D;--pale:#DBE1C0;--bad:#b42318;--warn:#a15c00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+header{background:var(--dark);color:#fff;padding:18px max(5vw,18px)}
+header .brand{font-size:13px;color:var(--pale);letter-spacing:.02em}
+header h1{margin:2px 0 0;font-size:26px;line-height:1.15}
+main{max-width:920px;margin:0 auto;padding:22px max(4vw,16px) 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px}
+.card h2{margin:0 0 10px;font-size:18px}
+.mute{color:var(--mute)}.small{font-size:14px}
+.drop{display:block;border:2px dashed var(--leaf);border-radius:14px;padding:34px 18px;text-align:center;background:#fafbf6;cursor:pointer;transition:background .15s}
+.drop.over{background:var(--pale)}
+.drop b{font-size:18px;display:block;margin-bottom:4px}
+.btn{min-height:46px;border-radius:10px;border:1.5px solid var(--line);background:#fff;padding:0 16px;font-weight:650;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--deep);border-color:var(--deep);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.err{color:var(--bad);font-weight:600;margin-top:12px}
+.warn{color:var(--warn);font-size:14px;margin-top:8px}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}
+dt{color:var(--mute);font-size:14px}dd{margin:0;font-weight:600}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+select{min-height:40px;border:1.5px solid var(--line);border-radius:8px;padding:0 8px;background:#fff}
+.out{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:start}
+@media(max-width:640px){.out{grid-template-columns:1fr}}
+textarea{width:100%;min-height:96px;border:1.5px solid var(--line);border-radius:10px;padding:10px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical;word-break:break-all}
+#qr{background:#fff;padding:10px;border:1px solid var(--line);border-radius:10px;width:max-content}
+#qr img,#qr canvas{display:block;width:260px;height:260px}
+.ok{color:var(--mid);font-weight:700}
+ol.steps{margin:6px 0 0;padding-left:22px}ol.steps li{margin-bottom:4px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Environmental Services by Larsen &amp; Associates, Inc.</div>
+  <h1>Make a well plug job link</h1>
+</header>
+<main>
+  <section class="card">
+    <h2>1. Pick the site's Work Order</h2>
+    <label class="drop" id="drop" for="file">
+      <b>Drop the work order here, or click to choose it</b>
+      <span class="mute small">The <i>WO &lt;Site&gt; PLUG.xlsx</i> file from the site's Work Orders folder. It is read on this computer only and is not uploaded anywhere.</span>
+    </label>
+    <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
+    <div class="err" id="err" hidden></div>
+  </section>
+
+  <section class="card" id="review" hidden>
+    <h2>2. Check what the crew will get</h2>
+    <dl id="info"></dl>
+    <div class="row" style="margin-top:12px">
+      <label class="small mute" for="state">State</label>
+      <select id="state"><option>KS</option><option>MO</option></select>
+      <span class="small mute">Missouri jobs show the MDNR plugging rules on the iPad.</span>
+    </div>
+    <table><thead><tr><th>Well</th><th>KDHE lock (old)</th><th>Surface</th><th class="n">Total depth (ft)</th></tr></thead><tbody id="wells"></tbody></table>
+    <div class="warn" id="warns"></div>
+    <p class="small mute" style="margin:12px 0 0">If something is wrong, fix it in the Work Order, save it, and pick the file again.</p>
+  </section>
+
+  <section class="card" id="send" hidden>
+    <h2>3. Send it to the field</h2>
+    <div class="out">
+      <div>
+        <textarea id="link" readonly aria-label="Job link"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="btn pri" id="copy">Copy link</button>
+          <a class="btn" id="email">Email it</a>
+          <a class="btn" id="sms">Text it</a>
+          <button class="btn" id="json">Download job file</button>
+          <span class="ok" id="copied" hidden>Copied</span>
+        </div>
+        <ol class="steps small mute" style="margin-top:14px">
+          <li>The tech opens the link on the iPad <b>while it has signal</b>, or scans the code with the iPad camera.</li>
+          <li>The job loads into the Well Plug app. Everything after that works offline.</li>
+          <li>Sent an updated link? If nothing has been entered yet, the job is replaced. If the crew has started, only office details (new wells, depths, locks, site info) are added and every field entry is kept.</li>
+        </ol>
+      </div>
+      <div><div id="qr" aria-label="QR code of the job link"></div><div class="small mute" style="text-align:center;margin-top:6px">Scan with the iPad camera</div></div>
+    </div>
+  </section>
+  <p class="small mute">Field form: <a href="./" style="color:var(--deep)">open the Well Plug app</a></p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const APP=new URL('./',location.href).href;
+let job=null;
+
+function fail(t){const e=$('#err');e.textContent=t;e.hidden=false;$('#review').hidden=$('#send').hidden=true}
+const text=v=>v==null?'':String(v).trim();
+
+function parse(buf){
+  if(typeof XLSX==='undefined')throw new Error('This page needs an internet connection to read Excel files. Check the connection and reload.');
+  const wb=XLSX.read(buf,{type:'array'});
+  const ws=wb.Sheets['Work Order'];
+  if(!ws)throw new Error('This file has no "Work Order" tab. Pick the site\'s WO … PLUG.xlsx file.');
+  const range=XLSX.utils.decode_range(ws['!ref']);
+  const cell=(r,c)=>{const x=ws[XLSX.utils.encode_cell({r,c})];return x?x.v:null};
+  const label=l=>{for(let r=0;r<=Math.min(range.e.r,250);r++){if(text(cell(r,0)).toLowerCase().startsWith(l.toLowerCase()))return cell(r,1)}return null};
+  let due='';const dv=cell(4,5);
+  if(typeof dv==='number'){const d=XLSX.SSF.parse_date_code(dv);due=`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`}
+  else if(dv instanceof Date)due=dv.toISOString().slice(0,10);
+  let start=-1;
+  for(let r=0;r<=range.e.r;r++){if(text(cell(r,0)).toLowerCase().startsWith('well abandonment')&&text(cell(r,4)).toLowerCase()==='well id'){start=r+1;break}}
+  const wells=[];
+  if(start>=0)for(let r=start;r<start+40;r++){
+    const id=text(cell(r,4)); if(!id)break;
+    const lk=cell(r,5), td=cell(r,7);
+    wells.push({id,lock:typeof lk==='number'?String(Math.trunc(lk)).padStart(7,'0'):text(lk),surface:text(cell(r,6)),td:typeof td==='number'?td:(parseFloat(td)||null)});
+  }
+  const address=text(label('Site Address')), fp=label('Plugging footage');
+  return {site:text(label('Site Name')),address,siteCode:text(label('KDHE Site Code')),due,
+    state:/\b(MO|Missouri)\b/.test(address)?'MO':'KS',pm:text(label('Project Manager')),
+    footage:typeof fp==='number'?fp:null,wells};
+}
+
+function linkFor(j){
+  const bytes=new TextEncoder().encode(JSON.stringify(j));
+  let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));
+  return APP+'?job='+btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+
+function render(){
+  const j=job;
+  $('#info').innerHTML=[['Site',j.site],['Address',j.address],['KDHE site code',j.siteCode],['Due date',j.due],['Project manager',j.pm],['Plugging footage',j.footage!=null?j.footage+' ft':'']]
+    .map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)||'<span class="mute">(blank)</span>'}</dd>`).join('');
+  $('#state').value=j.state;
+  $('#wells').innerHTML=j.wells.map(w=>`<tr><td><b>${esc(w.id)}</b></td><td>${esc(w.lock)}</td><td>${esc(w.surface)}</td><td class="n">${w.td??''}</td></tr>`).join('');
+  const warns=[];
+  if(!j.site)warns.push('Site name is blank.');
+  if(j.wells.some(w=>!w.lock))warns.push('Some wells have no lock number.');
+  if(j.wells.some(w=>w.td==null))warns.push('Some wells have no total depth.');
+  const sum=j.wells.reduce((s,w)=>s+(w.td||0),0);
+  if(j.footage!=null&&Math.abs(sum-j.footage)>1)warns.push(`Well depths add up to ${sum.toFixed(2)} ft but plugging footage says ${j.footage} ft.`);
+  $('#warns').innerHTML=warns.map(esc).join('<br>');
+  $('#review').hidden=false;
+  output();
+}
+function output(){
+  const url=linkFor(job);
+  $('#link').value=url;
+  const subj=`Well plug job: ${job.site}`;
+  const body=`Well plug job for ${job.site} (${job.wells.length} wells).\n\nOpen this on the iPad while it has signal:\n${url}`;
+  $('#email').href='mailto:?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
+  $('#sms').href='sms:?&body='+encodeURIComponent(`${subj}: ${url}`);
+  const q=$('#qr');q.innerHTML='';
+  try{new QRCode(q,{text:url,width:440,height:440,correctLevel:QRCode.CorrectLevel.L})}catch(e){q.textContent='Link too long for a QR code. Use the link or job file.'}
+  $('#send').hidden=false;$('#copied').hidden=true;
+}
+
+async function handle(f){
+  $('#err').hidden=true;
+  if(!f)return;
+  if(!/\.xls[xm]$/i.test(f.name))return fail('That isn\'t an Excel work order. Pick the WO … PLUG.xlsx file.');
+  try{
+    job=parse(await f.arrayBuffer());
+    if(!job.wells.length)return fail('No wells found in the Well Abandonment table on the Work Order tab (Well ID, Lock, Surface, Total Depth in columns E–H).');
+    render();
+    $('#review').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){fail(e.message||'Could not read that file.')}
+}
+$('#file').addEventListener('change',e=>{handle(e.target.files[0]);e.target.value=''});
+const dz=$('#drop');
+['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));
+dz.addEventListener('drop',e=>handle(e.dataTransfer.files[0]));
+$('#state').addEventListener('change',e=>{job.state=e.target.value;output()});
+$('#copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText($('#link').value)}catch(e){$('#link').select();document.execCommand('copy')}
+  $('#copied').hidden=false;
+});
+$('#json').addEventListener('click',()=>{
+  const name=`${job.due||new Date().toISOString().slice(0,10)} ${job.site} Well Plug job`.replace(/[^\w .-]+/g,'').trim()+'.json';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(job,null,1)],{type:'application/json'}));a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+});
+}
+</script>
+</body>
+</html>
