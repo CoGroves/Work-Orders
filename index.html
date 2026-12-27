@@ -109,7 +109,21 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);outline:none;b
 .wh .chev{font-size:22px;color:var(--mute);transition:transform .2s}
 .well.open .chev{transform:rotate(90deg)}
 .wb{display:none;padding:4px 16px 18px;border-top:1px solid var(--line)}
-.well.open .wb{display:block}
+.well.open .wb{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.wf{min-width:0}
+.diag{position:sticky;top:76px;margin-top:16px;border:1.5px solid var(--line);border-radius:14px;padding:10px 10px 12px;background:var(--card)}
+.diag h3{margin:0 0 4px;font-size:14px;color:var(--mute);font-weight:700}
+.diag svg{display:block;width:100%;height:auto}
+.diag svg text{font:600 11px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;fill:var(--ink)}
+.diag svg text.m{fill:var(--mute);font-weight:500}
+.rc{list-style:none;margin:8px 0 0;padding:0;font-size:13px;line-height:1.35}
+.rc li{display:grid;grid-template-columns:18px 1fr;gap:4px;padding:4px 0;border-top:1px solid var(--line)}
+.rc li:first-child{border-top:0}
+.rc .i{font-weight:800}.rc .ok .i{color:var(--ok)}.rc .bad .i{color:var(--bad)}.rc .na .i{color:var(--mute)}
+.rc .bad{color:var(--bad)}.rc cite{display:block;font-style:normal;font-size:11px;color:var(--mute)}
+.calc{font-size:13px;margin-top:8px;padding:8px;border-radius:10px;background:var(--chip)}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:12px}
+@media (max-width:700px){.well.open .wb{grid-template-columns:minmax(0,1fr)}.diag{position:static}}
 .sec{margin-top:16px}
 .sec>.lab{font-size:14px;font-weight:700;color:var(--mute);margin-bottom:6px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .ref{font-weight:600;font-size:13px;background:var(--chip);border-radius:8px;padding:2px 8px;color:var(--ink)}
@@ -155,6 +169,21 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);outline:none;b
     <div class="prog"><i id="progBar"></i></div>
     <div class="mute small" id="progTxt" style="margin-top:6px"></div>
   </section>
+
+  <details class="card" id="ksRules">
+    <summary style="font-weight:700;font-size:17px;cursor:pointer">KDHE plugging rules (Kansas)</summary>
+    <ul class="small" style="margin:10px 0 0;padding-left:20px;line-height:1.5">
+      <li>Before plugging, record the <b>water level, total depth and well diameter</b>, and pull pumps, tubing and debris.</li>
+      <li><b>Cut the casing off at least 3 ft below ground and remove it.</b> <span class="mute">K.A.R. 28-30-7(a)(1)</span></li>
+      <li>Plug from the <b>bottom up</b> with at least the inside volume of the well. Remove any water pushed up the casing before adding more. <span class="mute">28-30-7(a)(2),(4)</span></li>
+      <li><b>Grout from the bottom to 3 ft below ground</b> (at minimum a grout plug from 6 to 3 ft, and clay or grout from the water level to 6 ft). <span class="mute">28-30-7(a)(3),(6)</span></li>
+      <li><b>Top 3 ft: compacted surface soil</b>, sloped so water drains away. At paved sites, patch to match the surface. <span class="mute">28-30-7(a)(5)</span></li>
+      <li>Grout means sodium bentonite chips, pellets or granular, bentonite grout (9.4 lb/gal or heavier), neat cement or cement grout. <b>No drilling-grade or polymer bentonite.</b> <span class="mute">28-30-2(p)</span></li>
+      <li>Well in a basement: the basement floor counts as ground level. <span class="mute">28-30-6(m)</span></li>
+      <li>File the plugging record (WWC-5) in KOLAR <b>within 30 days</b>, including the amount, type and placement of plug material. <span class="mute">K.S.A. 82a-1212</span></li>
+      <li>Equus Beds GMD 2 sites only: notify the district 48 hours ahead and disinfect with bleach before plugging. <span class="mute">K.A.R. 28-30-201, -205</span></li>
+    </ul>
+  </details>
 
   <section class="card mo" id="moCard" hidden>
     <h2>Missouri well plugging rules</h2>
@@ -225,6 +254,7 @@ dialog .df{padding:0 18px 18px;display:flex;gap:10px;justify-content:flex-end;fl
       <label class="f">State<select name="state"><option>KS</option><option>MO</option></select></label>
       <label class="f">Plugging footage (from work order)<input type="number" name="footage" inputmode="decimal" step="any"></label>
       <label class="f" style="grid-column:1/-1">Project manager<input type="text" name="pm" autocomplete="off"></label>
+      <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="gmd2"> Site is in Equus Beds GMD No. 2 (adds the 48-hour notice and bleach amounts)</label>
     </div>
     <div class="df">
       <button type="button" class="btn danger" id="delJob">Delete job</button>
@@ -291,9 +321,9 @@ function iv(a,b){a=num(a);b=num(b);if(a==null&&b==null)return'';if(b==null||a===
 function fmtDate(s){if(!s)return'';const[y,m,d]=s.split('-');return m+'.'+d+'.'+y.slice(2)}
 function fmtTime(t){if(!t)return'';let[h,m]=t.split(':').map(Number);const ap=h>=12?'PM':'AM';h=h%12||12;return h+':'+String(m).padStart(2,'0')+' '+ap}
 
-function newWell(w={}){return Object.assign({id:'',lock:'',surface:'',tdPlan:null,swl:'',td:'',casing:'',cover:'',coverFrom:'',coverTo:'',soilNone:false,soilFrom:'',soilTo:'',bentFrom:'',bentTo:'',time:'',lockOk:false,lockActual:'',notes:''},w)}
+function newWell(w={}){return Object.assign({id:'',lock:'',surface:'',tdPlan:null,diam:'2',swl:'',td:'',casing:'',cover:'',coverFrom:'',coverTo:'',soilNone:false,soilFrom:'',soilTo:'',bentFrom:'',bentTo:'',grout:'Bentonite chips',amount:'',time:'',lockOk:false,lockActual:'',notes:''},w)}
 function newJob(info={}){
-  const j=Object.assign({id:uid(),site:'',address:'',siteCode:'',due:'',state:'KS',pm:'',footage:null,date:today(),staff:'',wells:[],obs:'',equip:{jackhammer:false,generator:false,hand:false},eqOther:'',sig:'',created:Date.now(),updated:Date.now()},info);
+  const j=Object.assign({id:uid(),site:'',address:'',siteCode:'',due:'',state:'KS',pm:'',footage:null,gmd2:false,date:today(),staff:'',wells:[],obs:'',equip:{jackhammer:false,generator:false,hand:false},eqOther:'',sig:'',created:Date.now(),updated:Date.now()},info);
   j.wells=(info.wells||[]).map(w=>newWell({id:w.id||w.well||'',lock:String(w.lock??''),surface:w.surface||'',tdPlan:num(w.td??w.tdPlan)}));
   return j;
 }
@@ -303,12 +333,39 @@ function wellIssues(w){
   const out=[], td=num(w.td), swl=num(w.swl), bt=num(w.bentTo), bf=num(w.bentFrom);
   if(td!=null&&w.tdPlan!=null&&Math.abs(td-w.tdPlan)>1)out.push(`Measured depth ${fmt(td)} ft is more than 1 ft off the work order (${fmt(w.tdPlan)} ft). Re-check, or note why.`);
   if(td!=null&&swl!=null&&swl>td)out.push('Water level is deeper than total depth. Check the numbers.');
-  if(td!=null&&bt!=null&&Math.abs(bt-td)>0.05)out.push(`Bentonite stops at ${fmt(bt)} ft but the well is ${fmt(td)} ft deep.`);
-  const top=Math.max(num(w.coverTo)??0, w.soilNone?0:(num(w.soilTo)??0));
-  if(bf!=null&&top&&Math.abs(bf-top)>0.05)out.push(`Bentonite starts at ${fmt(bf)} ft but the fill above ends at ${fmt(top)} ft. Check for a gap or overlap.`);
   if(w.lock&&!w.lockOk&&w.lockActual&&w.lockActual.trim()!==w.lock)out.push(`Lock on the well (${w.lockActual}) doesn't match the work order (${w.lock}). Note it.`);
   return out;
 }
+/* ---------- KDHE plugging rules (K.A.R. 28-30-7, statewide) ---------- */
+function layers(w){
+  const L=[], add=(k,a,b,name)=>{a=num(a);b=num(b);if(a!=null&&b!=null&&b>a)L.push({k,a,b,name})};
+  const cn={S:'Soil',G:'Gravel',C:'Concrete',A:'Asphalt'}[w.cover]||'Surface';
+  add('cover',w.coverFrom,w.coverTo,cn+' patch');
+  if(!w.soilNone)add('soil',w.soilFrom,w.soilTo,'Soil');
+  add('bent',w.bentFrom,w.bentTo,(w.grout||'Bentonite'));
+  return L;
+}
+function gapsOverlaps(w,td){
+  const L=layers(w).slice().sort((x,y)=>x.a-y.a), gaps=[], over=[];
+  if(td==null)return {gaps,over};
+  let pos=0;
+  L.forEach(l=>{ if(l.a>pos+0.05)gaps.push([pos,Math.min(l.a,td)]); else if(l.a<pos-0.05)over.push([l.a,Math.min(pos,l.b)]); pos=Math.max(pos,l.b)});
+  if(pos<td-0.05)gaps.push([pos,td]);
+  return {gaps:gaps.filter(g=>g[1]>g[0]+0.05),over};
+}
+function regChecks(w){
+  const td=num(w.td), cas=num(w.casing), bf=num(w.bentFrom), bt=num(w.bentTo), st=w.soilNone?null:num(w.soilTo), ct=num(w.coverTo);
+  const R=[];
+  R.push({ok:cas==null?null:cas>=3-0.01, t:cas==null?'Casing removed to at least 3 ft below ground':`Casing removed to ${fmt(cas)} ft below ground`+(cas<3?' (needs 3 ft)':''), c:'K.A.R. 28-30-7(a)(1): cut off 3 ft below ground and removed'});
+  R.push({ok:(bt==null||td==null)?null:Math.abs(bt-td)<=0.05, t:(bt==null||td==null)?'Grout reaches the bottom of the well':(Math.abs(bt-td)<=0.05?'Grout reaches the bottom of the well':`Grout stops at ${fmt(bt)} ft, well is ${fmt(td)} ft`), c:'28-30-7(a)(2): plug from bottom to top'});
+  R.push({ok:bf==null?null:bf<=3+0.01, t:bf==null?'Grout comes up to at least 3 ft below ground':(bf<=3+0.01?`Grout up to ${fmt(bf)} ft below ground`:`Grout only comes up to ${fmt(bf)} ft (needs 3 ft or shallower)`), c:'28-30-7(a)(3)(A),(6): grout plug 6 to 3 ft; clay or grout from water level to 6 ft'});
+  const deep=[st!=null&&st>3+0.01?`soil to ${fmt(st)} ft`:'',ct!=null&&ct>3+0.01?`surface patch to ${fmt(ct)} ft`:''].filter(Boolean);
+  R.push({ok:(st==null&&ct==null)?null:!deep.length, t:deep.length?`Non-grout fill below 3 ft: ${deep.join(', ')}`:'Only soil or surface patch in the top 3 ft', c:'28-30-7(a)(5): compacted surface soil from 3 ft to surface'});
+  const g=gapsOverlaps(w,td), anyL=layers(w).length;
+  R.push({ok:(td==null||!anyL)?null:!g.gaps.length&&!g.over.length, t:(td==null||!anyL)?'Filled from bottom to surface with no gaps':(g.gaps.length?'Unfilled: '+g.gaps.map(x=>fmt(x[0])+'–'+fmt(x[1])+' ft').join(', '):(g.over.length?'Overlapping intervals: '+g.over.map(x=>fmt(x[0])+'–'+fmt(x[1])+' ft').join(', '):'Filled from bottom to surface, no gaps')), c:'28-30-7(a)(2): no voids or bridging'});
+  return R;
+}
+const BLEACH={1.25:.015,1.5:.023,2:.041,2.5:.064,3:.094,3.5:.127,4:.165,5:.259,6:.381,8:.66,10:1.036,12:1.49};
 function wellDone(w){return !!(num(w.swl)!=null&&num(w.td)!=null&&w.casing!==''&&w.cover&&w.coverTo!==''&&(w.soilNone||w.soilTo!=='')&&w.bentTo!==''&&w.time&&(w.lockOk||w.lockActual))}
 function lockValue(w){return w.lockOk?w.lock:(w.lockActual||'')}
 
@@ -352,16 +409,17 @@ function wellHTML(w,i){
   <button type="button" class="wh" data-toggle="${i}" aria-expanded="false">
     <span class="id">${esc(w.id||'New')}</span><span class="sum" data-sum></span><span class="st" data-st></span><span class="chev">›</span>
   </button>
-  <div class="wb">
+  <div class="wb"><div class="wf">
     <div class="two sec">
       <label class="f">Well #<input type="text" data-k="id" value="${esc(w.id)}" autocomplete="off"></label>
       <label class="f">Time plugged
         <span class="row" style="flex-wrap:nowrap"><input type="time" data-k="time" value="${esc(w.time)}"><button type="button" class="btn sm" data-now>Now</button></span></label>
     </div>
-    <div class="two sec">
+    <div class="three sec">
       <label class="f">Static water level (ft)<input type="number" inputmode="decimal" step="any" data-k="swl" value="${esc(w.swl)}"></label>
       <label class="f"><span>Well total depth (ft) ${w.tdPlan!=null?`<span class="ref">WO ${esc(fmt(w.tdPlan))}</span>`:''}</span><input type="number" inputmode="decimal" step="any" data-k="td" value="${esc(w.td)}"></label>
       <label class="f">Casing pulled (ft)<input type="number" inputmode="decimal" step="any" data-k="casing" value="${esc(w.casing)}"></label>
+      <label class="f">Well diameter (in)<input type="number" inputmode="decimal" step="any" data-k="diam" value="${esc(w.diam??'2')}"></label>
     </div>
     <div class="sec"><div class="lab">Surface cover type ${w.surface?`<span class="ref">WO: ${esc(w.surface)}</span>`:''}</div><div class="seg">${seg}</div></div>
     <div class="sec"><div class="lab">Surface cover interval, filled (ft)</div>
@@ -372,7 +430,11 @@ function wellHTML(w,i){
       <div class="quick"><button type="button" data-soilnone class="${w.soilNone?'on':''}">No soil</button><button type="button" data-set="soilFrom:0,soilTo:3">0 – 3</button><button type="button" data-set="soilFrom:1,soilTo:3">1 – 3</button></div></div>
     <div class="sec"><div class="lab">Interval plugged with bentonite (ft)</div>
       <div class="iv"><input type="number" inputmode="decimal" step="any" data-k="bentFrom" value="${esc(w.bentFrom)}" placeholder="from"><span class="dash">to</span><input type="number" inputmode="decimal" step="any" data-k="bentTo" value="${esc(w.bentTo)}" placeholder="to"><span></span></div>
-      <div class="quick"><button type="button" data-bentfill>Fill to total depth</button></div></div>
+      <div class="quick"><button type="button" data-bentfill>Fill to total depth</button></div>
+      <div class="two" style="margin-top:10px">
+        <label class="f">Grout material<select data-k="grout">${['Bentonite chips','Bentonite pellets','Granular bentonite','Bentonite grout (slurry)','Neat cement grout','Cement grout'].map(o=>`<option${(w.grout||'Bentonite chips')===o?' selected':''}>${o}</option>`).join('')}</select></label>
+        <label class="f">Amount used<input type="text" data-k="amount" value="${esc(w.amount??'')}" placeholder="e.g. 1 bag (50 lb)" autocomplete="off"></label>
+      </div></div>
     <div class="sec"><div class="lab">KDHE well lock (old)</div>
       ${w.lock?`<div class="quick" style="margin-top:0"><button type="button" data-lockok class="${w.lockOk?'on':''}">Matches ${esc(w.lock)}</button></div>`:''}
       <input type="text" inputmode="numeric" data-k="lockActual" value="${esc(w.lockActual)}" placeholder="${w.lock?'Different number? Type it here':'Lock number'}" style="margin-top:8px" ${w.lockOk?'disabled':''} autocomplete="off"></div>
@@ -382,12 +444,12 @@ function wellHTML(w,i){
       <button type="button" class="btn sm danger" data-del>Remove well</button>
       <button type="button" class="btn sm pri" data-next>Done, next well ›</button>
     </div>
-  </div></article>`;
+  </div><aside class="diag" data-diag aria-label="Well plugging diagram"></aside></div></article>`;
 }
 
 function refreshWell(i){
   const w=cur.wells[i], el=document.querySelector(`.well[data-i="${i}"]`); if(!el)return;
-  const done=wellDone(w), issues=wellIssues(w);
+  const done=wellDone(w), checks=regChecks(w), issues=wellIssues(w).concat(checks.filter(c=>c.ok===false).map(c=>c.t));
   el.classList.toggle('complete',done);
   el.querySelector('.wh .id').textContent=w.id||'New';
   const bits=[w.swl!==''&&('SWL '+w.swl),w.td!==''&&('TD '+w.td),w.time&&fmtTime(w.time)].filter(Boolean);
@@ -395,7 +457,66 @@ function refreshWell(i){
   const st=el.querySelector('[data-st]');
   st.textContent=done?(issues.length?'⚠ Check':'✓ Done'):'To do';
   st.style.color=done?(issues.length?'var(--warn)':'var(--ok)'):'var(--mute)';
-  el.querySelector('[data-warn]').innerHTML=issues.map(esc).join('<br>');
+  el.querySelector('[data-warn]').innerHTML=wellIssues(w).map(esc).join('<br>');
+  el.querySelector('[data-diag]').innerHTML=diagramHTML(w,checks);
+}
+
+/* ---------- live cross-section ---------- */
+const FILL={C:'#b9b9b0',A:'#3e3e3a',G:'#b9a988',S:'#8d6b45'};
+function diagramHTML(w,checks){
+  const td=num(w.td), plan=w.tdPlan, swl=num(w.swl), cas=num(w.casing), d=num(w.diam)||2;
+  const L=layers(w), g=gapsOverlaps(w,td);
+  const maxD=Math.max(td??0,plan??0,...L.map(l=>l.b),4)*1.06;
+  const W=300,H=430,y0=34,y1=H-22,y=v=>y0+(v/maxD)*(y1-y0);
+  const bx=118,bw=54,cx1=bx+7,cx2=bx+bw-7,u='p'+Math.random().toString(36).slice(2,8);
+  let o=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cross-section of ${esc(w.id||'well')}">
+  <defs><pattern id="${u}b" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#8ea7bd"/><circle cx="2" cy="2" r="1.1" fill="#5f7d98"/><circle cx="6" cy="6" r="1.1" fill="#5f7d98"/></pattern>
+  <pattern id="${u}g" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fff"/><line x1="0" y1="0" x2="0" y2="7" stroke="#d92d20" stroke-width="2"/></pattern>
+  <pattern id="${u}d" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#efe5d2"/><circle cx="3" cy="4" r=".8" fill="#cdbb98"/><circle cx="8" cy="8" r=".8" fill="#cdbb98"/></pattern></defs>
+  <rect x="0" y="${y0}" width="${W}" height="${y1-y0+8}" fill="url(#${u}d)"/>
+  <rect x="0" y="${y0-5}" width="${W}" height="6" fill="${FILL[w.cover]||'#8d6b45'}"/>
+  <text x="6" y="${y0-10}" class="m">Ground · ${esc({S:'soil',G:'gravel',C:'concrete',A:'asphalt'}[w.cover]||'surface not set')}</text>`;
+  // depth ticks
+  const step=maxD>30?5:2;
+  for(let v=0;v<=maxD;v+=step)o+=`<line x1="34" x2="40" y1="${y(v)}" y2="${y(v)}" stroke="#9aa389"/><text x="30" y="${y(v)+4}" text-anchor="end" class="m">${v}</text>`;
+  o+=`<line x1="40" x2="40" y1="${y0}" y2="${y1}" stroke="#9aa389"/><text x="8" y="${y1+16}" class="m">ft below ground</text>`;
+  // borehole
+  if(td!=null)o+=`<rect x="${bx}" y="${y0}" width="${bw}" height="${y(td)-y0}" fill="url(#${u}g)" stroke="#6b5a3e"/>`;
+  else o+=`<rect x="${bx}" y="${y0}" width="${bw}" height="${y1-y0}" fill="#fff" stroke="#c9bfa8" stroke-dasharray="4 4"/><text x="${bx+bw/2}" y="${(y0+y1)/2}" text-anchor="middle" class="m">enter</text><text x="${bx+bw/2}" y="${(y0+y1)/2+14}" text-anchor="middle" class="m">total depth</text>`;
+  // layers
+  L.forEach(l=>{const top=y(l.a),bot=y(Math.min(l.b,maxD));
+    const f=l.k==='bent'?`url(#${u}b)`:(l.k==='soil'?'#9c7a4f':(FILL[w.cover]||'#b9b9b0'));
+    o+=`<rect x="${bx}" y="${top}" width="${bw}" height="${Math.max(1,bot-top)}" fill="${f}" stroke="#4a4a40" stroke-width=".6" opacity="${l.k==='bent'?1:.95}"/>`});
+  g.over.forEach(x=>o+=`<rect x="${bx-4}" y="${y(x[0])}" width="${bw+8}" height="${Math.max(2,y(x[1])-y(x[0]))}" fill="none" stroke="#d92d20" stroke-width="2" stroke-dasharray="3 2"/>`);
+  // casing left in place (solid) and removed (dashed)
+  if(td!=null){const ct=Math.min(cas??0,td);
+    if(ct>0)o+=`<line x1="${cx1}" x2="${cx1}" y1="${y0}" y2="${y(ct)}" stroke="#6b7280" stroke-width="2" stroke-dasharray="4 3"/><line x1="${cx2}" x2="${cx2}" y1="${y0}" y2="${y(ct)}" stroke="#6b7280" stroke-width="2" stroke-dasharray="4 3"/>`;
+    o+=`<line x1="${cx1}" x2="${cx1}" y1="${y(ct)}" y2="${y(td)}" stroke="#ececec" stroke-width="3"/><line x1="${cx2}" x2="${cx2}" y1="${y(ct)}" y2="${y(td)}" stroke="#ececec" stroke-width="3"/>
+    <line x1="${cx1}" x2="${cx1}" y1="${y(ct)}" y2="${y(td)}" stroke="#1f2617" stroke-width="1.2"/><line x1="${cx2}" x2="${cx2}" y1="${y(ct)}" y2="${y(td)}" stroke="#1f2617" stroke-width="1.2"/>`;
+    o+=`<line x1="${bx-8}" x2="${bx+bw+8}" y1="${y(td)}" y2="${y(td)}" stroke="#1f2617" stroke-width="2.5"/>`}
+  // 3 ft regulation line
+  o+=`<line x1="40" x2="${W}" y1="${y(3)}" y2="${y(3)}" stroke="#c2560c" stroke-width="1.3" stroke-dasharray="6 4"/><text x="46" y="${y(3)-4}" fill="#c2560c" style="fill:#c2560c">3 ft</text>`;
+  // water level
+  if(swl!=null&&swl<=maxD){const yy=y(swl);o+=`<line x1="${bx-22}" x2="${bx+bw+22}" y1="${yy}" y2="${yy}" stroke="#1d6fb8" stroke-width="2"/><path d="M${bx-16} ${yy-9} l8 0 l-4 7 z" fill="#1d6fb8"/>`}
+  // right-side labels with collision avoidance
+  const lab=[];
+  L.forEach(l=>lab.push({y:(y(l.a)+y(Math.min(l.b,maxD)))/2,t:l.name,s:`${fmt(l.a)}–${fmt(l.b)} ft`}));
+  g.gaps.forEach(x=>lab.push({y:(y(x[0])+y(x[1]))/2,t:'UNFILLED',s:`${fmt(x[0])}–${fmt(x[1])} ft`,bad:1}));
+  if(swl!=null&&swl<=maxD)lab.push({y:y(swl),t:'Water level',s:fmt(swl)+' ft',blue:1});
+  if(td!=null)lab.push({y:y(td),t:'Total depth',s:fmt(td)+' ft'});
+  if(td!=null&&cas!=null&&cas>0)lab.push({y:y(Math.min(cas,td)),t:'Top of casing left',s:fmt(Math.min(cas,td))+' ft below ground'});
+  lab.sort((a,b)=>a.y-b.y);let last=-99;
+  lab.forEach(l=>{let ly=Math.max(l.y,last+30);ly=Math.min(ly,H-10);last=ly;
+    const col=l.bad?'#d92d20':(l.blue?'#1d6fb8':'');
+    o+=`<line x1="${bx+bw+2}" x2="${bx+bw+12}" y1="${l.y}" y2="${ly-4}" stroke="#9aa389"/><text x="${bx+bw+14}" y="${ly-2}"${col?` style="fill:${col}"`:''}>${esc(l.t)}</text><text x="${bx+bw+14}" y="${ly+11}" class="m">${esc(l.s)}</text>`});
+  if(plan!=null&&(td==null||Math.abs(plan-td)>0.05))o+=`<line x1="${bx-26}" x2="${bx}" y1="${y(plan)}" y2="${y(plan)}" stroke="#6b7280" stroke-dasharray="2 2"/><text x="${bx-28}" y="${y(plan)+4}" text-anchor="end" class="m">WO ${fmt(plan)}</text>`;
+  o+='</svg>';
+  // calculations
+  const calc=[];
+  if(td!=null){const gal=0.0408*d*d*td;calc.push(`Inside volume to fill: <b>${gal.toFixed(1)} gal</b> (${(gal/7.48).toFixed(2)} ft³) for a ${fmt(d)}-in well. Plug material must at least equal this (28-30-7(a)(2)).`)}
+  if(cur.gmd2&&td!=null&&swl!=null&&td>swl){const k=Object.keys(BLEACH).map(Number).reduce((a,b)=>Math.abs(b-d)<Math.abs(a-d)?b:a);calc.push(`Equus Beds GMD 2: disinfect first with <b>${(BLEACH[k]*(td-swl)).toFixed(2)} fl oz</b> of 5.25–6% bleach (${fmt(td-swl)} ft of water, K.A.R. 28-30-205).`)}
+  const rc=checks.map(c=>`<li class="${c.ok===true?'ok':c.ok===false?'bad':'na'}"><span class="i">${c.ok===true?'✓':c.ok===false?'!':'○'}</span><span>${esc(c.t)}<cite>${esc(c.c)}</cite></span></li>`).join('');
+  return `<h3>${esc(w.id||'Well')} as entered</h3>${o}${calc.map(c=>`<div class="calc">${c}</div>`).join('')}<ul class="rc">${rc}</ul>`;
 }
 function refreshTotals(){
   const ws=cur.wells, done=ws.filter(wellDone).length;
@@ -404,7 +525,8 @@ function refreshTotals(){
   const plugged=ws.reduce((s,w)=>s+(num(w.td)??0),0), casing=ws.reduce((s,w)=>s+(num(w.casing)??0),0), plan=ws.reduce((s,w)=>s+(w.tdPlan??0),0);
   $('#totals').innerHTML=`<div><b>${fmt(plugged)} ft</b><span class="mute">footage plugged (measured)</span></div>
    <div><b>${cur.footage!=null?fmt(cur.footage):fmt(plan)} ft</b><span class="mute">footage on the work order</span></div>
-   <div><b>${fmt(casing)} ft</b><span class="mute">casing pulled</span></div>`;
+   <div><b>${fmt(casing)} ft</b><span class="mute">casing pulled</span></div>
+   ${cur.date?`<div><b>${(()=>{const [Y,M,D]=cur.date.split('-').map(Number);const x=new Date(Y,M-1,D+30);return (x.getMonth()+1)+'/'+x.getDate()+'/'+x.getFullYear()})()}</b><span class="mute">WWC-5 due in KOLAR (30 days, K.S.A. 82a-1212)</span></div>`:''}`;
 }
 
 /* ---------- events: job list ---------- */
@@ -433,7 +555,7 @@ function importJob(data){
   const j=newJob(data); jobs[j.id]=j; persist(); openJob(j.id);
 }
 const filled=v=>v!==undefined&&v!==null&&v!==''&&v!==false;
-const FIELD_KEYS=['swl','td','casing','cover','coverFrom','coverTo','soilNone','soilFrom','soilTo','bentFrom','bentTo','time','lockOk','lockActual','notes'];
+const FIELD_KEYS=['swl','td','casing','cover','coverFrom','coverTo','soilNone','soilFrom','soilTo','bentFrom','bentTo','amount','time','lockOk','lockActual','notes'];
 function hasEntries(j){
   return [j.staff,j.sig,j.obs,j.eqOther].some(filled)||Object.values(j.equip||{}).some(Boolean)||(j.wells||[]).some(w=>FIELD_KEYS.some(k=>filled(w[k])));
 }
@@ -469,13 +591,14 @@ function jobDialog(j){
   const v=j||{state:'KS'};
   ['site','address','siteCode','due','state','pm','footage'].forEach(k=>f.elements[k].value=v[k]??'');
   if(!f.elements.state.value)f.elements.state.value='KS';
+  f.elements.gmd2.checked=!!v.gmd2;
   $('#dJob').showModal();
 }
 $('#cancelJob').addEventListener('click',()=>$('#dJob').close());
 $('#jobForm').addEventListener('submit',e=>{
   e.preventDefault(); const f=e.target, v={};
   ['site','address','siteCode','due','state','pm'].forEach(k=>v[k]=f.elements[k].value.trim());
-  v.footage=num(f.elements.footage.value);
+  v.footage=num(f.elements.footage.value); v.gmd2=f.elements.gmd2.checked;
   if(!v.site)return;
   if(editing){Object.assign(editing,v);touch();persist();show('job');renderJob()}
   else{const j=newJob(v);j.wells=[newWell({id:'MW1'})];jobs[j.id]=j;persist();openJob(j.id)}
@@ -575,9 +698,9 @@ window.addEventListener('beforeprint',()=>{if(cur)buildPrint()});
 
 /* ---------- data file (CSV + JSON) ---------- */
 function csv(){
-  const h=['Site','Address','KDHE Site Code','Date','Field Staff','Well','SWL','Total Depth','WO Total Depth','Casing Pulled','Surface Cover','Cover Interval','Soil Interval','Bentonite Interval','Time','KDHE Lock (old)','Lock Matches WO','Notes'];
+  const h=['Site','Address','KDHE Site Code','Date','Field Staff','Well','SWL','Total Depth','WO Total Depth','Casing Pulled','Well Diameter (in)','Surface Cover','Cover Interval','Soil Interval','Bentonite Interval','Grout Material','Amount Used','Time','KDHE Lock (old)','Lock Matches WO','Notes'];
   const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const rows=cur.wells.map(w=>[cur.site,cur.address,cur.siteCode,cur.date,cur.staff,w.id,w.swl,w.td,fmt(w.tdPlan),w.casing,w.cover,iv(w.coverFrom,w.coverTo),w.soilNone?'0':iv(w.soilFrom,w.soilTo),iv(w.bentFrom,w.bentTo),w.time,lockValue(w),w.lockOk?'Y':'N',w.notes]);
+  const rows=cur.wells.map(w=>[cur.site,cur.address,cur.siteCode,cur.date,cur.staff,w.id,w.swl,w.td,fmt(w.tdPlan),w.casing,w.diam??'2',w.cover,iv(w.coverFrom,w.coverTo),w.soilNone?'0':iv(w.soilFrom,w.soilTo),iv(w.bentFrom,w.bentTo),w.grout??'',w.amount??'',w.time,lockValue(w),w.lockOk?'Y':'N',w.notes]);
   return [h,...rows].map(r=>r.map(q).join(',')).join('\r\n');
 }
 function baseName(){return ((cur.date||today())+' '+(cur.site||'Job')+' Well Plug').replace(/[^\w .-]+/g,'').trim()}
