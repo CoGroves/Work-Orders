@@ -1,6 +1,6 @@
 // Keeps the Well Abandonment form working with no signal.
 // Bump VERSION whenever index.html changes so iPads pick up the new copy.
-const VERSION = 'wa-v3';
+const VERSION = 'wa-v4';
 const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
