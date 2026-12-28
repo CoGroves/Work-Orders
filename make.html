@@ -83,11 +83,12 @@ ol.steps{margin:6px 0 0;padding-left:22px}ol.steps li{margin-bottom:4px}
         <textarea id="link" readonly aria-label="Job link"></textarea>
         <div class="row" style="margin-top:10px">
           <button class="btn pri" id="copy">Copy link</button>
-          <a class="btn" id="email">Email it</a>
-          <a class="btn" id="sms">Text it</a>
+          <a class="btn" id="email" target="_blank" rel="noopener">Email it (Outlook)</a>
+          <button class="btn" id="share" hidden>Share / text…</button>
           <button class="btn" id="json">Download job file</button>
           <span class="ok" id="copied" hidden>Copied</span>
         </div>
+        <p class="small mute" style="margin:8px 0 0">Prefer your desktop email app? <a id="mailto" style="color:var(--deep)">Open it there instead</a>. To text the link, use <b>Share / text</b> (on Windows it can send through Phone Link), or scan the code with your phone and forward it.</p>
         <ol class="steps small mute" style="margin-top:14px">
           <li>The tech opens the link on the iPad <b>while it has signal</b>, or scans the code with the iPad camera.</li>
           <li>The job loads into the Well Plug app. Everything after that works offline.</li>
@@ -107,7 +108,7 @@ ol.steps{margin:6px 0 0;padding-left:22px}ol.steps li{margin-bottom:4px}
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const APP=new URL('./',location.href).href;
-let job=null;
+let job=null, shareData=null;
 
 function fail(t){const e=$('#err');e.textContent=t;e.hidden=false;$('#review').hidden=$('#send').hidden=true}
 const text=v=>v==null?'':String(v).trim();
@@ -164,8 +165,10 @@ function output(){
   $('#link').value=url;
   const subj=`Well plug job: ${job.site}`;
   const body=`Well plug job for ${job.site} (${job.wells.length} wells).\n\nOpen this on the iPad while it has signal:\n${url}`;
-  $('#email').href='mailto:?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
-  $('#sms').href='sms:?&body='+encodeURIComponent(`${subj}: ${url}`);
+  $('#email').href='https://outlook.office.com/mail/deeplink/compose?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
+  $('#mailto').href='mailto:?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
+  shareData={title:subj,text:`Well plug job for ${job.site} (${job.wells.length} wells). Open on the iPad while it has signal:`,url};
+  $('#share').hidden=!(navigator.share&&(!navigator.canShare||navigator.canShare(shareData)));
   const q=$('#qr');q.innerHTML='';
   try{new QRCode(q,{text:url,width:440,height:440,correctLevel:QRCode.CorrectLevel.L})}catch(e){q.textContent='Link too long for a QR code. Use the link or job file.'}
   $('#send').hidden=false;$('#copied').hidden=true;
@@ -187,6 +190,7 @@ const dz=$('#drop');
 ['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
 ['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));
 dz.addEventListener('drop',e=>handle(e.dataTransfer.files[0]));
+$('#share').addEventListener('click',async()=>{try{await navigator.share(shareData)}catch(e){}});
 $('#state').addEventListener('change',e=>{job.state=e.target.value;output()});
 $('#copy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText($('#link').value)}catch(e){$('#link').select();document.execCommand('copy')}
