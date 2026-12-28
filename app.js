@@ -563,9 +563,10 @@ function msg(title,body,buttons=[['OK','pri']]){
   $('#dMsg').showModal();
 }
 
-/* ---------- job links from the office: ?job=<base64url JSON> ---------- */
+/* ---------- job links from the office: ?<base64url JSON> (older links: ?job=<base64url JSON>) ---------- */
 function fromLink(){
-  const p=new URLSearchParams(location.search).get('job'); if(!p)return false;
+  const q=location.search.slice(1); let p=new URLSearchParams(location.search).get('job');
+  if(!p&&/^eyJ[\w-]+$/.test(q))p=q; if(!p)return false;
   try{
     const b=p.replace(/-/g,'+').replace(/_/g,'/'), s=decodeURIComponent(escape(atob(b+'==='.slice((b.length+3)%4))));
     history.replaceState(null,'',location.pathname); importJob(JSON.parse(s)); return true;
