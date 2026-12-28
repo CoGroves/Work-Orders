@@ -87,11 +87,14 @@ ol.steps{margin:6px 0 0;padding-left:22px}ol.steps li{margin-bottom:4px}
         <div class="row" style="margin-top:10px">
           <button class="btn pri" id="copy">Copy link</button>
           <a class="btn" id="email" target="_blank" rel="noopener">Email it (Outlook)</a>
+          <button class="btn" id="copyEmail">Copy email with QR</button>
+          <button class="btn" id="saveQR">Save QR image</button>
           <button class="btn" id="share" hidden>Share / text…</button>
           <button class="btn" id="json">Download job file</button>
-          <span class="ok" id="copied" hidden>Copied</span>
         </div>
-        <p class="small mute" style="margin:8px 0 0">Prefer your desktop email app? <a id="mailto" style="color:var(--deep)">Open it there instead</a>. To text the link, use <b>Share / text</b> (on Windows it can send through Phone Link), or scan the code with your phone and forward it.</p>
+        <div class="row" style="margin-top:8px"><span class="small mute" id="linkLen"></span><span class="ok" id="copied" hidden>Copied</span>
+        </div>
+        <p class="small mute" style="margin:8px 0 0"><b>Email it (Outlook)</b> also copies the QR code: click in the new email and press <b>Ctrl+V</b> to paste it. <b>Copy email with QR</b> copies the whole message, picture included, to paste into any email. Prefer your desktop email app? <a id="mailto" style="color:var(--deep)">Open it there instead</a>. To text the link, use <b>Share / text</b> (on Windows it can send through Phone Link), or scan the code with your phone and forward it.</p>
         <ol class="steps small mute" style="margin-top:14px">
           <li>The tech opens the link on the iPad <b>while it has signal</b>, or scans the code with the iPad camera.</li>
           <li>The job loads into the Well Plug app. Everything after that works offline.</li>
@@ -146,10 +149,19 @@ function parse(buf){
     footage:typeof fp==='number'?fp:null,siteNotes,wells};
 }
 
-function linkFor(j){
-  const bytes=new TextEncoder().encode(JSON.stringify(j));
-  let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));
-  return APP+'?'+btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64u=bytes=>{let bin='';new Uint8Array(bytes).forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+/* Short link: the job packed as a compact array, deflate-compressed, base64url, prefixed "z".
+   Falls back to the plain JSON link if this browser can't compress. */
+async function linkFor(j){
+  const enc=new TextEncoder();
+  if(typeof CompressionStream!=='undefined'){
+    try{
+      const packed=[2,j.site,j.address,j.siteCode,j.due,j.state,j.pm,j.footage,j.siteNotes||'',j.wells.map(w=>[w.id,w.lock,w.surface,w.td])];
+      const buf=await new Response(new Blob([enc.encode(JSON.stringify(packed))]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
+      return APP+'?z'+b64u(buf);
+    }catch(e){}
+  }
+  return APP+'?'+b64u(enc.encode(JSON.stringify(j)));
 }
 
 function render(){
@@ -169,18 +181,37 @@ function render(){
   $('#review').hidden=false;
   output();
 }
-function output(){
-  const url=linkFor(job);
+let outN=0;
+async function output(){
+  const n=++outN, url=await linkFor(job); if(n!==outN)return;
   $('#link').value=url;
   const subj=`Well plug job: ${job.site}`;
-  const body=`Well plug job for ${job.site} (${job.wells.length} wells).\n\nOpen this on the iPad while it has signal:\n${url}`;
+  const body=`Well plug job for ${job.site} (${job.wells.length} wells).\n\nOpen this on the iPad while it has signal:\n${url}\n\nOr scan this QR code with the iPad camera:\n`;
   $('#email').href='https://outlook.office.com/mail/deeplink/compose?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
   $('#mailto').href='mailto:?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
   shareData={title:subj,text:`Well plug job for ${job.site} (${job.wells.length} wells). Open on the iPad while it has signal:`,url};
   $('#share').hidden=!(navigator.share&&(!navigator.canShare||navigator.canShare(shareData)));
   const q=$('#qr');q.innerHTML='';
-  try{new QRCode(q,{text:url,width:440,height:440,correctLevel:QRCode.CorrectLevel.L})}catch(e){q.textContent='Link too long for a QR code. Use the link or job file.'}
+  try{new QRCode(q,{text:url,width:440,height:440,correctLevel:QRCode.CorrectLevel.M})}catch(e){q.textContent='Link too long for a QR code. Use the link or job file.'}
+  $('#linkLen').textContent=`${url.length} characters`;
   $('#send').hidden=false;$('#copied').hidden=true;
+}
+/* QR as a PNG with the site name under it, for pasting or attaching */
+function qrPng(){
+  return new Promise((res,rej)=>{
+    const src=$('#qr canvas')||$('#qr img'); if(!src)return rej(new Error('no qr'));
+    const S=440,P=30,c=document.createElement('canvas');c.width=S+P*2;c.height=S+P*2+56;const x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingEnabled=false;x.drawImage(src,P,P,S,S);
+    x.fillStyle='#1f2617';x.textAlign='center';x.font='600 22px Arial,sans-serif';x.fillText(`Well plug job: ${job.site}`,c.width/2,S+P+34);
+    x.font='15px Arial,sans-serif';x.fillStyle='#5d6652';x.fillText('Scan with the iPad camera',c.width/2,S+P+56);
+    c.toBlob(b=>b?res(b):rej(new Error('png')),'image/png');
+  });
+}
+const blobToDataURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+function toast(t){const e=$('#copied');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,9000)}
+async function copyQRImage(){
+  if(!navigator.clipboard||typeof ClipboardItem==='undefined')throw new Error('no clipboard');
+  await navigator.clipboard.write([new ClipboardItem({'image/png':qrPng()})]);
 }
 
 async function handle(f){
@@ -199,12 +230,26 @@ const dz=$('#drop');
 ['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
 ['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));
 dz.addEventListener('drop',e=>handle(e.dataTransfer.files[0]));
+$('#email').addEventListener('click',()=>{copyQRImage().then(()=>toast('QR code copied. In the new email, click below the link and press Ctrl+V.')).catch(()=>toast('Opened the email. Use Save QR image to attach the code.'))});
+$('#copyEmail').addEventListener('click',async()=>{
+  const url=$('#link').value, subj=`Well plug job: ${job.site}`;
+  try{
+    const html=Promise.resolve(qrPng()).then(blobToDataURL).then(d=>new Blob([`<div style="font-family:Arial,sans-serif;font-size:14px"><p><b>${esc(subj)}</b> (${job.wells.length} wells)</p><p>Open this on the iPad while it has signal:<br><a href="${esc(url)}">Open the ${esc(job.site)} well plug job</a></p><p>Or scan this QR code with the iPad camera:</p><p><img src="${d}" width="250" height="282" alt="QR code for the job link"></p></div>`],{type:'text/html'}));
+    const txt=new Blob([`${subj} (${job.wells.length} wells)\n\nOpen this on the iPad while it has signal:\n${url}`],{type:'text/plain'});
+    await navigator.clipboard.write([new ClipboardItem({'text/html':html,'text/plain':txt})]);
+    toast('Email copied. Paste it into a new message.');
+  }catch(e){toast('Could not copy here. Use Save QR image and attach it.')}
+});
+$('#saveQR').addEventListener('click',async()=>{
+  try{const b=await qrPng();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`${job.site} well plug QR.png`.replace(/[^\w .-]+/g,'');document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+  catch(e){toast('Could not make the QR image.')}
+});
 $('#share').addEventListener('click',async()=>{try{await navigator.share(shareData)}catch(e){}});
 $('#state').addEventListener('change',e=>{job.state=e.target.value;output()});
 let nt;$('#notes').addEventListener('input',e=>{job.siteNotes=e.target.value.trim();clearTimeout(nt);nt=setTimeout(output,250)});
 $('#copy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText($('#link').value)}catch(e){$('#link').select();document.execCommand('copy')}
-  $('#copied').hidden=false;
+  toast('Link copied');
 });
 $('#json').addEventListener('click',()=>{
   const name=`${job.due||new Date().toISOString().slice(0,10)} ${job.site} Well Plug job`.replace(/[^\w .-]+/g,'').trim()+'.json';
