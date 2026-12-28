@@ -28,7 +28,7 @@ function fmtTime(t){if(!t)return'';let[h,m]=t.split(':').map(Number);const ap=h>
 
 function newWell(w={}){return Object.assign({id:'',lock:'',surface:'',tdPlan:null,diam:'2',holeDiam:'',swl:'',td:'',casing:'',cover:'',coverFrom:'',coverTo:'',soilNone:false,soilFrom:'',soilTo:'',bentFrom:'',bentTo:'',grout:'Bentonite chips',amount:'',time:'',lockOk:false,lockActual:'',notes:''},w)}
 function newJob(info={}){
-  const j=Object.assign({id:uid(),site:'',address:'',siteCode:'',due:'',state:'KS',pm:'',footage:null,gmd2:false,chipDensity:70,date:today(),staff:'',wells:[],obs:'',equip:{jackhammer:false,generator:false,hand:false},eqOther:'',sig:'',created:Date.now(),updated:Date.now()},info);
+  const j=Object.assign({id:uid(),site:'',address:'',siteCode:'',due:'',state:'KS',pm:'',footage:null,siteNotes:'',gmd2:false,chipDensity:70,date:today(),staff:'',wells:[],obs:'',equip:{jackhammer:false,generator:false,hand:false},eqOther:'',sig:'',created:Date.now(),updated:Date.now()},info);
   j.wells=(info.wells||[]).map(w=>newWell({id:w.id||w.well||'',lock:String(w.lock??''),surface:w.surface||'',tdPlan:num(w.td??w.tdPlan)}));
   return j;
 }
@@ -132,6 +132,7 @@ function renderJob(){
   $('#fObs').value=j.obs||'';$('#fEqOther').value=j.eqOther||'';
   document.querySelectorAll('[data-eq]').forEach(c=>c.checked=!!j.equip[c.dataset.eq]);
   $('#moCard').hidden=j.state!=='MO';
+  const sn=(j.siteNotes||'').trim(), snc=$('#siteNotesCard');snc.hidden=!sn;$('#siteNotesBody').textContent=sn;if(sn&&snc.dataset.seen!==j.id){snc.open=true}snc.dataset.seen=j.id;
   $('#wells').innerHTML=j.wells.map((w,i)=>wellHTML(w,i)).join('');
   j.wells.forEach((w,i)=>{refreshWell(i);renderPhotos(i)});
   refreshTotals();sigLoad();
@@ -330,7 +331,9 @@ function hasEntries(j){
 }
 /* Office data only (site info, WO depth, lock, surface). Never touches what the crew entered. */
 function mergeJob(j,data){
-  const notes=[], labels={address:'Address',siteCode:'KDHE site code',due:'Due date',state:'State',pm:'Project manager',footage:'Plugging footage'};
+  const notes=[];
+  if(data.siteNotes!=null&&String(data.siteNotes).trim()!==String(j.siteNotes||'').trim()&&String(data.siteNotes).trim()){j.siteNotes=String(data.siteNotes).trim();notes.push('Site notes updated. Open <b>Site notes</b> to read them.')}
+  const labels={address:'Address',siteCode:'KDHE site code',due:'Due date',state:'State',pm:'Project manager',footage:'Plugging footage'};
   for(const k in labels){const v=k==='footage'?num(data[k]):(data[k]??'');if(v!==''&&v!=null&&String(v)!==String(j[k]??'')){notes.push(`${labels[k]}: ${esc(j[k]??'')||'(blank)'} → ${esc(v)}`);j[k]=v}}
   const key=s=>String(s||'').trim().toUpperCase(), byId={};
   j.wells.forEach(w=>byId[key(w.id)]=w);
@@ -358,7 +361,7 @@ function jobDialog(j){
   $('#dJobTitle').textContent=j?'Job info':'New job';
   $('#delJob').hidden=!j;
   const v=j||{state:'KS'};
-  ['site','address','siteCode','due','state','pm','footage'].forEach(k=>f.elements[k].value=v[k]??'');
+  ['site','address','siteCode','due','state','pm','footage','siteNotes'].forEach(k=>f.elements[k].value=v[k]??'');
   if(!f.elements.state.value)f.elements.state.value='KS';
   f.elements.gmd2.checked=!!v.gmd2; f.elements.chipDensity.value=v.chipDensity??70;
   $('#dJob').showModal();
@@ -366,7 +369,7 @@ function jobDialog(j){
 $('#cancelJob').addEventListener('click',()=>$('#dJob').close());
 $('#jobForm').addEventListener('submit',e=>{
   e.preventDefault(); const f=e.target, v={};
-  ['site','address','siteCode','due','state','pm'].forEach(k=>v[k]=f.elements[k].value.trim());
+  ['site','address','siteCode','due','state','pm','siteNotes'].forEach(k=>v[k]=f.elements[k].value.trim());
   v.footage=num(f.elements.footage.value); v.gmd2=f.elements.gmd2.checked; v.chipDensity=num(f.elements.chipDensity.value)??70;
   if(!v.site)return;
   if(editing){Object.assign(editing,v);touch();persist();show('job');renderJob()}
