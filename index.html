@@ -171,6 +171,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);outline:none;b
     <div class="small" id="bkNote" style="margin-top:4px"></div>
   </section>
 
+  <details class="card" id="siteNotesCard" hidden style="border-left:5px solid var(--brand)">
+    <summary style="font-weight:700;font-size:17px;cursor:pointer">Site notes</summary>
+    <div id="siteNotesBody" style="white-space:pre-wrap;margin-top:10px;font-size:16px"></div>
+    <div class="small mute" style="margin-top:8px">From the office. Change them under <b>Edit job info</b>.</div>
+  </details>
+
   <details class="card" id="ksRules">
     <summary style="font-weight:700;font-size:17px;cursor:pointer">KDHE plugging rules (Kansas)</summary>
     <ul class="small" style="margin:10px 0 0;padding-left:20px;line-height:1.5">
@@ -257,6 +263,7 @@ dialog .df{padding:0 18px 18px;display:flex;gap:10px;justify-content:flex-end;fl
       <label class="f">State<select name="state"><option>KS</option><option>MO</option></select></label>
       <label class="f">Plugging footage (from work order)<input type="number" name="footage" inputmode="decimal" step="any"></label>
       <label class="f" style="grid-column:1/-1">Project manager<input type="text" name="pm" autocomplete="off"></label>
+      <label class="f" style="grid-column:1/-1">Site notes<textarea name="siteNotes" placeholder="Gate code, site contact, parking, traffic control, utilities…"></textarea></label>
       <label class="f" style="grid-column:1/-1">Chip bulk density (lb/ft³)<input type="number" name="chipDensity" inputmode="decimal" step="any" placeholder="70"><span class="mute" style="font-weight:500">From the bag or spec sheet. 3/8" chips: Enviroplug Medium 68, CETCO Puregold Medium 69.25, Perma Plug 69.</span></label>
       <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="gmd2"> Site is in Equus Beds GMD No. 2 (adds the 48-hour notice and bleach amounts)</label>
     </div>

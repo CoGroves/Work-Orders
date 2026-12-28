@@ -73,7 +73,10 @@ ol.steps{margin:6px 0 0;padding-left:22px}ol.steps li{margin-bottom:4px}
     </div>
     <table><thead><tr><th>Well</th><th>KDHE lock (old)</th><th>Surface</th><th class="n">Total depth (ft)</th></tr></thead><tbody id="wells"></tbody></table>
     <div class="warn" id="warns"></div>
-    <p class="small mute" style="margin:12px 0 0">If something is wrong, fix it in the Work Order, save it, and pick the file again.</p>
+    <label for="notes" style="display:block;font-weight:700;margin-top:16px">Site notes for the crew</label>
+    <textarea id="notes" style="min-height:110px;font:15px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;word-break:normal" placeholder="Gate code, who to call on arrival, where to park, traffic control, utilities, surface patch material, anything the crew should know"></textarea>
+    <div class="small mute">Filled from the Work Order's Site Contact(s) and Other lines. Add anything else; it goes into the link.</div>
+    <p class="small mute" style="margin:12px 0 0">If something else is wrong, fix it in the Work Order, save it, and pick the file again.</p>
   </section>
 
   <section class="card" id="send" hidden>
@@ -133,9 +136,14 @@ function parse(buf){
     wells.push({id,lock:typeof lk==='number'?String(Math.trunc(lk)).padStart(7,'0'):text(lk),surface:text(cell(r,6)),td:typeof td==='number'?td:(parseFloat(td)||null)});
   }
   const address=text(label('Site Address')), fp=label('Plugging footage');
+  // site-specific notes: the NOTES block near the bottom of the Work Order tab
+  let nr=-1;for(let r=0;r<=range.e.r;r++){if(text(cell(r,0)).toUpperCase()==='NOTES'){nr=r;break}}
+  const after=l=>{if(nr<0)return '';for(let r=nr+1;r<=Math.min(range.e.r,nr+12);r++){if(text(cell(r,0)).toLowerCase().startsWith(l.toLowerCase())){const parts=[];for(let c=1;c<=8;c++){const v=text(cell(r,c));if(v)parts.push(v)}return parts.join(' ')}}return ''};
+  const contact=after('Site Contact'), other=after('Other');
+  const siteNotes=[contact&&`Site contact: ${contact}`,other].filter(Boolean).join('\n');
   return {site:text(label('Site Name')),address,siteCode:text(label('KDHE Site Code')),due,
     state:/\b(MO|Missouri)\b/.test(address)?'MO':'KS',pm:text(label('Project Manager')),
-    footage:typeof fp==='number'?fp:null,wells};
+    footage:typeof fp==='number'?fp:null,siteNotes,wells};
 }
 
 function linkFor(j){
@@ -149,6 +157,7 @@ function render(){
   $('#info').innerHTML=[['Site',j.site],['Address',j.address],['KDHE site code',j.siteCode],['Due date',j.due],['Project manager',j.pm],['Plugging footage',j.footage!=null?j.footage+' ft':'']]
     .map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)||'<span class="mute">(blank)</span>'}</dd>`).join('');
   $('#state').value=j.state;
+  $('#notes').value=j.siteNotes||'';
   $('#wells').innerHTML=j.wells.map(w=>`<tr><td><b>${esc(w.id)}</b></td><td>${esc(w.lock)}</td><td>${esc(w.surface)}</td><td class="n">${w.td??''}</td></tr>`).join('');
   const warns=[];
   if(!j.site)warns.push('Site name is blank.');
@@ -192,6 +201,7 @@ const dz=$('#drop');
 dz.addEventListener('drop',e=>handle(e.dataTransfer.files[0]));
 $('#share').addEventListener('click',async()=>{try{await navigator.share(shareData)}catch(e){}});
 $('#state').addEventListener('change',e=>{job.state=e.target.value;output()});
+let nt;$('#notes').addEventListener('input',e=>{job.siteNotes=e.target.value.trim();clearTimeout(nt);nt=setTimeout(output,250)});
 $('#copy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText($('#link').value)}catch(e){$('#link').select();document.execCommand('copy')}
   $('#copied').hidden=false;
