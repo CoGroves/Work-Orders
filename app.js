@@ -114,6 +114,7 @@ function renderJobs(){
   $('#jobList').innerHTML=list.length?list.map(j=>{
     const done=j.wells.filter(wellDone).length;
     return `<div class="job"><div class="meta"><b>${esc(j.site||'Untitled job')}</b><span class="mute small">${esc(j.address)}${j.date?' · '+esc(fmtDate(j.date)):''}</span></div>
+      ${hasEntries(j)&&!(j.backedUp>=j.updated)?'<span class="pill" style="background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)">Not backed up</span>':''}
       <span class="pill ${done&&done===j.wells.length?'done':''}">${done} of ${j.wells.length} wells</span>
       <button class="btn sm pri" data-open="${esc(j.id)}">Open</button></div>`}).join('')
     :`<div class="empty mute">No jobs yet. Open the job file or link from the office, or tap <b>+ New job</b>.</div>`;
@@ -269,7 +270,14 @@ function diagramHTML(w,checks){
   const rc=checks.map(c=>`<li class="${c.ok===true?'ok':c.ok===false?'bad':'na'}"><span class="i">${c.ok===true?'✓':c.ok===false?'!':'○'}</span><span>${esc(c.t)}<cite>${esc(c.c)}</cite></span></li>`).join('');
   return `<h3>${esc(w.id||'Well')} as entered</h3>${o}${calc.map(c=>`<div class="calc">${c}</div>`).join('')}<ul class="rc">${rc}</ul>`;
 }
-function refreshTotals(){
+function backupNote(){
+  const el=document.getElementById('bkNote');if(!el||!cur)return;
+  const all=cur.wells.length&&cur.wells.every(wellDone);
+  if(cur.backedUp&&cur.backedUp>=cur.updated){el.innerHTML=`<span style="color:var(--ok);font-weight:600">✓ Backed up ${esc(new Date(cur.backedUp).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span>`}
+  else if(!hasEntries(cur))el.textContent='';
+  else el.innerHTML=`<span style="color:var(--warn);font-weight:600">${cur.backedUp?'Changed since the last backup.':'Not backed up yet.'}</span> ${all?'<b>All wells are done.</b> ':''}Tap <b>Back up to Files</b> to save a copy.`;
+}
+function refreshTotals(){backupNote();
   const ws=cur.wells, done=ws.filter(wellDone).length;
   $('#progBar').style.width=(ws.length?done/ws.length*100:0)+'%';
   $('#progTxt').textContent=`${done} of ${ws.length} wells complete`;
@@ -292,8 +300,17 @@ $('#importFile').addEventListener('change',async e=>{
 });
 
 function importJob(data){
-  if(data&&data.app==='well-abandonment'&&data.job){ // full saved job (re-import)
-    const j=data.job; jobs[j.id]=j; persist(); openJob(j.id); return;
+  if(data&&data.app==='well-abandonment'&&data.job){ // backup or saved-job file
+    const j=data.job, ex=jobs[j.id], photos=data.photos||{}, n=Object.keys(photos).length;
+    const go=async()=>{
+      let bad=0;
+      for(const [id,u] of Object.entries(photos)){try{await pput(id,await (await fetch(u)).blob())}catch(e){bad++}}
+      jobs[j.id]=j; persist(); openJob(j.id);
+      msg('Backup restored',`${esc(j.site)}: ${j.wells.length} wells${n?`, ${n-bad} photo${n-bad===1?'':'s'}`:''}.${bad?` ${bad} photo${bad>1?'s':''} could not be restored.`:''}`);
+    };
+    if(ex&&hasEntries(ex))msg('Replace this job?',`This iPad already has <b>${esc(j.site)}</b> (last changed ${esc(new Date(ex.updated).toLocaleString())}). The backup was saved ${esc(data.savedAt?new Date(data.savedAt).toLocaleString():'earlier')}. Replacing it puts the backup's entries and photos on this iPad.`,[['Cancel',''],['Replace with backup','danger',go]]);
+    else go();
+    return;
   }
   const existing=Object.values(jobs).find(j=>j.site===data.site&&(j.siteCode||'')===(data.siteCode||'')&&(j.due||'')===(data.due||''));
   if(existing&&!hasEntries(existing)){
@@ -451,6 +468,27 @@ $('#photoBtn').addEventListener('click',async()=>{
   if(!files.length){msg('No photos yet','Take a photo on each well card first.');return}
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:baseName()+' photos'});return}}catch(e){if(e.name==='AbortError')return}
   files.forEach((f,k)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)},k*400));
+});
+
+/* ---------- back up: one file with entries + photos, saved through the share sheet ---------- */
+const toDataURL=b=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(b)});
+async function backupFile(){
+  const photos={};
+  for(const w of cur.wells)for(const p of (w.photos||[])){const b=await pget(p.id).catch(()=>null);if(b)photos[p.id]=await toDataURL(b)}
+  const data={app:'well-abandonment',version:2,kind:'backup',savedAt:new Date().toISOString(),job:cur,photos};
+  return new File([JSON.stringify(data)],`${baseName()} backup.json`,{type:'application/json'});
+}
+function markBacked(){cur.backedUp=Date.now();persist();backupNote()}
+$('#backupBtn').addEventListener('click',async()=>{
+  const btn=$('#backupBtn');btn.disabled=true;const label=btn.textContent;btn.textContent='Preparing…';
+  try{
+    const f=await backupFile();
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:f.name});markBacked();msg('Backup saved','If you picked <b>Save to Files</b>, the backup is in the folder you chose (On My iPad or iCloud Drive). To restore it on any iPad, use <b>Open job or backup file</b> on the Jobs screen.');return}}
+    catch(e){if(e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+    markBacked();
+  }catch(e){msg('Backup failed','The backup file could not be made. Free up some storage and try again.')}
+  finally{btn.disabled=false;btn.textContent=label}
 });
 
 /* ---------- signature ---------- */
