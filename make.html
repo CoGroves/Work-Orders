@@ -149,7 +149,7 @@ function parse(buf){
 function linkFor(j){
   const bytes=new TextEncoder().encode(JSON.stringify(j));
   let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));
-  return APP+'?job='+btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return APP+'?'+btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 
 function render(){
