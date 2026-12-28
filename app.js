@@ -501,12 +501,12 @@ window.addEventListener('beforeprint',()=>{if(cur)buildPrint()});
 function csv(){
   const h=['Site','Address','KDHE Site Code','Date','Field Staff','Well','SWL','Total Depth','WO Total Depth','Casing Pulled','Well Diameter (in)','Surface Cover','Cover Interval','Soil Interval','Bentonite Interval','Grout Material','Amount Used','Chips Estimate (lb)','Time','KDHE Lock (old)','Lock Matches WO','Notes','Photos'];
   const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const rows=cur.wells.map(w=>[cur.site,cur.address,cur.siteCode,cur.date,cur.staff,w.id,w.swl,w.td,fmt(w.tdPlan),w.casing,w.diam??'2',w.cover,iv(w.coverFrom,w.coverTo),w.soilNone?'0':iv(w.soilFrom,w.soilTo),iv(w.bentFrom,w.bentTo),w.grout??'',w.amount??'',(()=>{const c=chipCalc(w);return c?c.lb.toFixed(0):''})(),w.time,lockValue(w),w.lockOk?'Y':'N',w.notes,(w.photos||[]).length]);
+  const rows=cur.wells.map(w=>[cur.site,cur.address,cur.siteCode,cur.date,cur.staff,w.id,w.swl,w.td,fmt(w.tdPlan),w.casing,w.diam??'2',w.cover,iv(w.coverFrom,w.coverTo),w.soilNone?'0':iv(w.soilFrom,w.soilTo),iv(w.bentFrom,w.bentTo),w.grout??'',w.amount??'',(()=>{const c=chipCalc(w);return c?c.lb.toFixed(0):''})(),w.time,(v=>/^0\d+$/.test(v)?`="${v}"`:v)(lockValue(w)),w.lockOk?'Y':'N',w.notes,(w.photos||[]).length]);
   return [h,...rows].map(r=>r.map(q).join(',')).join('\r\n');
 }
 function baseName(){return ((cur.date||today())+' '+(cur.site||'Job')+' Well Plug').replace(/[^\w .-]+/g,'').trim()}
 $('#shareBtn').addEventListener('click',async()=>{
-  const files=[new File([csv()],baseName()+'.csv',{type:'text/csv'}),
+  const files=[new File(['\ufeff'+csv()],baseName()+'.csv',{type:'text/csv;charset=utf-8'}),
     new File([JSON.stringify({app:'well-abandonment',version:1,job:cur},null,1)],baseName()+'.json',{type:'application/json'})];
   try{
     if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:baseName()});return}
