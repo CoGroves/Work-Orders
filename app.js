@@ -564,8 +564,23 @@ function msg(title,body,buttons=[['OK','pri']]){
 }
 
 /* ---------- job links from the office: ?<base64url JSON> (older links: ?job=<base64url JSON>) ---------- */
+function unpackShort(a){
+  if(!Array.isArray(a)||a[0]!==2)throw new Error('format');
+  const [,site,address,siteCode,due,state,pm,footage,siteNotes,wells]=a;
+  return {site,address,siteCode,due,state,pm,footage,siteNotes,wells:(wells||[]).map(([id,lock,surface,td])=>({id,lock,surface,td}))};
+}
 function fromLink(){
-  const q=location.search.slice(1); let p=new URLSearchParams(location.search).get('job');
+  const q=location.search.slice(1);
+  if(/^z[\w-]+$/.test(q)){
+    history.replaceState(null,'',location.pathname);
+    if(typeof DecompressionStream==='undefined'){msg('Update this iPad','This job link needs iPadOS 16.4 or newer. Update the iPad, or ask the office for the job file instead.');return false}
+    return (async()=>{try{
+      const b=q.slice(1).replace(/-/g,'+').replace(/_/g,'/'), bin=atob(b+'==='.slice((b.length+3)%4)), bytes=Uint8Array.from(bin,ch=>ch.charCodeAt(0));
+      const txt=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      importJob(unpackShort(JSON.parse(txt)));return true;
+    }catch(e){msg('Link didn\'t work','That job link looks incomplete. Ask the office to send it again.');return false}})();
+  }
+  let p=new URLSearchParams(location.search).get('job');
   if(!p&&/^eyJ[\w-]+$/.test(q))p=q; if(!p)return false;
   try{
     const b=p.replace(/-/g,'+').replace(/_/g,'/'), s=decodeURIComponent(escape(atob(b+'==='.slice((b.length+3)%4))));
@@ -574,7 +589,7 @@ function fromLink(){
 }
 
 load();
-if(!fromLink())renderJobs();
+{const r=fromLink(); if(r===false)renderJobs(); else if(r&&r.then)r.then(ok=>{if(!ok)renderJobs()});}
 setSave('');
 
 /* ---------- offline ---------- */
