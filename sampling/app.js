@@ -16,6 +16,9 @@ const hasProduct=w=>num(w.product)!=null;
 /* HydraSleeve wells are gauged and sampled but never purged. The event button sets every well; a well can differ (w.hs = Y or N). */
 const np=(w,j)=>w.hs?w.hs==='Y':!!j.noPurge;
 const dry=(w,j)=>{if(np(w,j))return'';if(w.dry)return w.dry;if(w.status!=='sampled')return'';const a=num(w.actual),c=calc(w);return a==null||c==null?'':(a+1e-9>=c?'N':'Y')};
+/* Pulled one sleeve, sampled it, and set the next one on the same visit */
+const ns=(w,j)=>w.status==='sampled'&&np(w,j)&&!!w.newSleeve,nsTxt=(w,j)=>ns(w,j)&&'New HydraSleeve set';
+const lastEvent=j=>{const m=/^(\d+)\s*of\s*(\d+)/i.exec(j.event||'');return !!m&&+m[1]>=+m[2]};
 const lockOld=w=>w.lockOk?w.lock:(w.lockActual||'');
 const lockShown=w=>lockOld(w)||w.lock;
 const t12=t=>t||''; /* 24-hour, like the paper form and the spreadsheet */
@@ -39,7 +42,7 @@ function checks(w,j){
       const s=mins(w.start),e=mins(w.end),t=mins(w.time);
       add(s==null||e==null?null:e>=s,s!=null&&e!=null&&e<s?'Purge end is before purge start':'Purge end is after purge start');
       add(e==null||t==null?null:t>=e,e!=null&&t!=null&&t<e?`Sample time ${t12(w.time)} is before purging ended (${t12(w.end)})`:'Sampled after purging ended');
-    }else add(w.time?true:null,'Sample time recorded');
+    }else{add(w.time?true:null,'Sample time recorded');if(w.newSleeve||!lastEvent(j))add(w.newSleeve?true:null,'New sleeve set for the next event')}
     const s2=np(w,j)?null:num(w.swl2);if(s2!=null&&td!=null)add(s2<=td,s2<=td?'Water level before sampling recorded':'Water level before sampling is deeper than the well');
   }
   add(w.lockOk?true:(w.lock&&w.lockActual?lockKey(w.lockActual)===lockKey(w.lock):(w.lockActual?true:null)),w.lock&&w.lockActual&&!w.lockOk&&lockKey(w.lockActual)!==lockKey(w.lock)?`Lock on the well (${w.lockActual}) doesn't match the work order (${w.lock})`:'Old KDHE lock checked');
@@ -97,7 +100,7 @@ function card(w,j){
   ${acc?`<div class="sec"><div class="lab">KDHE lock, old</div>${w.lock?`<div class="quick" style="margin-top:0"><button type="button" data-lockok class="${w.lockOk?'on':''}">Matches ${esc(w.lock)}</button></div>`:''}
     <input type="text" inputmode="numeric" data-k="lockActual" value="${esc(w.lockActual)}" aria-label="Old lock number" placeholder="${w.lock?'Different number? Type it here':'Lock number'}" style="margin-top:8px" ${w.lockOk?'disabled':''} autocomplete="off"></div>
   <div class="sec"><label class="f">KDHE lock, new<input type="text" inputmode="numeric" data-k="newLock" value="${esc(w.newLock)}" autocomplete="off"></label></div>
-  <div class="sec two">${chk('New bailer','newBailer',w.newBailer)}${smp?chk('Dup taken here','dup',w.dup)+chk('MS','ms',w.ms)+chk('MSD','msd',w.msd):''}</div>`:''}
+  <div class="sec two">${smp&&np(w,j)?chk('New sleeve set','newSleeve',w.newSleeve):''}${chk('New bailer','newBailer',w.newBailer)}${smp?chk('Dup taken here','dup',w.dup)+chk('MS','ms',w.ms)+chk('MSD','msd',w.msd):''}</div>`:''}
   <details class="more sec" ${repairs(w).length?'open':''}><summary>Well repairs and parts</summary><div class="two" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))">${REP.map(r=>ctr(r[1],r[0],w[r[0]])).join('')}${FLG.map(r=>chk(r[1],r[0],w[r[0]])).join('')}</div></details>
   <div class="sec">${f('Notes','notes',w.notes,{t:'text',ph:'Odor, sheen, color, damage…'})}</div>
   <div class="sec">${cam('Take photo','')}</div>`;
@@ -144,9 +147,9 @@ function cocHTML(j){
 }
 /* ---------- PDFs ---------- */
 const dates=j=>{const d=[...new Set(j.wells.filter(w=>w.status!=='noaccess'&&(w.time||w.swl!=='')).map(w=>w.date||j.date))].sort();return d.length>1?fmtDate(d[0])+' - '+fmtDate(d[d.length-1]):fmtDate(d[0]||j.date)};
-const other=(w,j)=>[reasonTxt(w),setTxt(w),lnapl(w),dry(w,j)==='Y'&&'Bailed dry',...repairs(w),w.notes].filter(Boolean).join(', ');
+const other=(w,j)=>[reasonTxt(w),setTxt(w),nsTxt(w,j),lnapl(w),dry(w,j)==='Y'&&'Bailed dry',...repairs(w),w.notes].filter(Boolean).join(', ');
 const cnt=(j,s)=>j.wells.filter(w=>s==='gauged'?gauged(w):w.status===s).length;
-const X={np,gauged,calc,dry,lockOld,lnapl,other,samples,analyses,dates,dt:(d,t)=>t?fmtDate(d)+' '+t:'',hasNote:w=>repairs(w).length||w.notes||hasProduct(w)||w.ms||w.msd||w.dup};
+const X={np,ns,gauged,calc,dry,lockOld,lnapl,other,samples,analyses,dates,dt:(d,t)=>t?fmtDate(d)+' '+t:'',hasNote:w=>repairs(w).length||w.notes||hasProduct(w)||w.ms||w.msd||w.dup};
 const MAKE={form:['Sampling form',async j=>SP.form(j,X,await FF.photos())],kdhe:['KDHE event summary',j=>SP.kdhe(j,X)],coc:['Chain of custody',j=>SP.coc(j,X)]};
 async function makePDF(keys){
   const j=FF.cur();FF.msg('Making the PDF…','This takes a few seconds.',[]);
@@ -155,7 +158,7 @@ async function makePDF(keys){
   catch(e){console.error(e);FF.msg('Could not make the PDF',/room for/.test(e.message)?esc(e.message)+' Remove some, or split them between two jobs.':'Open the form once with signal so it can store the blank forms, then try again.')}
 }
 function pdfMenu(){
-  const j=FF.cur(),so=setOnly(j),M=Object.entries(MAKE).filter(([k])=>k!=='coc'||!so),open=j.wells.filter(w=>!done(w,j)).map(w=>w.id||'new well'),h=(j.hands||[])[0]||{},I=[open.length&&`Not finished: ${open.join(', ')}.`,!j.staff&&'Field staff name is blank.',!j.sig&&'The field staff signature is missing.',!j.freq&&'KDHE summary: event frequency is not picked.',!so&&!h.rs&&'COC: not signed as relinquished yet.',...cocIssues(j).map(x=>'COC: '+x)].filter(Boolean);
+  const j=FF.cur(),so=setOnly(j),M=Object.entries(MAKE).filter(([k])=>k!=='coc'||!so),open=j.wells.filter(w=>!done(w,j)).map(w=>w.id||'new well'),h=(j.hands||[])[0]||{},nn=lastEvent(j)?[]:j.wells.filter(w=>w.status==='sampled'&&np(w,j)&&!w.newSleeve).map(w=>w.id),I=[nn.length&&`New sleeve not marked: ${nn.join(', ')}.`,open.length&&`Not finished: ${open.join(', ')}.`,!j.staff&&'Field staff name is blank.',!j.sig&&'The field staff signature is missing.',!j.freq&&'KDHE summary: event frequency is not picked.',!so&&!h.rs&&'COC: not signed as relinquished yet.',...cocIssues(j).map(x=>'COC: '+x)].filter(Boolean);
   FF.msg('Make PDFs',`${I.length?`<div class="warn" style="margin:0 0 14px">${I.map(esc).join('<br>')}</div>`:''}<div style="display:grid;gap:10px">${M.map(([k,v])=>`<button type="button" class="btn" data-mk="${k}">${v[0]}</button>`).join('')}<button type="button" class="btn pri" data-mk="${M.map(m=>m[0]).join()}">${so?'Both':'All three'}</button></div>`,[['Close','']]);
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>makePDF(b.dataset.mk.split(',')));
 }
@@ -169,7 +172,7 @@ function excel(j){
   hd(8,{A:'Well ID',B:'DEPTHS (ft) (prior to purging)',E:'PURGE VOLUMES (gal)*',G:'PURGE TIME',I:'SAMPLING',K:'KDHE LOCK',N:'Bailed Dry Y/N',O:'New Bailer',P:'New Lid',Q:'New Gasket',R:'J-Plug',S:'Thread Tap',T:'MS',U:'MSD',V:'Gauged',W:'Not Accessed',X:'Comments/Notes'});
   hd(9,{B:'Product',C:'SWL',D:'Total',E:'Calculated',F:'Actual',G:'Start',H:'End',I:'SWL (prior to sampling)',J:'Sample Time',K:'Old',L:'New'});
   j.wells.forEach((w,i)=>{const d=w.date||j.date,ok=w.status!=='noaccess',s=w.status==='sampled',p=s&&!np(w,j),t=v=>v?S(d,v):'';
-    R[10+i]={A:[w.id,5],B:[ok?n(w.product):'',5],C:[ok?n(w.swl):'',5],D:[ok?n(w.td):'',5],E:[p?calc(w)??'':'',5],F:[p?n(w.actual):'',5],G:[p?t(w.start):'',4],H:[p?t(w.end):'',4],I:[p?n(w.swl2):'',5],J:[s?t(w.time):'',4],K:[ok?lockOld(w):'',5],L:[ok?w.newLock:'',5],N:[dry(w,j),5],O:[!!w.newBailer,5],P:[!!w.lid,5],Q:[!!w.gasket,5],R:[!!w.jplug,5],S:[!!w.tap,5],T:[!!w.ms,5],U:[!!w.msd,5],V:[gauged(w),5],W:[!ok,5],X:[[reasonTxt(w),setTxt(w),s&&np(w,j)&&'HydraSleeve, not purged',lnapl(w),w.dup&&'Dup taken here',...repairs(w),w.notes].filter(Boolean).join('; '),5]}});
+    R[10+i]={A:[w.id,5],B:[ok?n(w.product):'',5],C:[ok?n(w.swl):'',5],D:[ok?n(w.td):'',5],E:[p?calc(w)??'':'',5],F:[p?n(w.actual):'',5],G:[p?t(w.start):'',4],H:[p?t(w.end):'',4],I:[p?n(w.swl2):'',5],J:[s?t(w.time):'',4],K:[ok?lockOld(w):'',5],L:[ok?w.newLock:'',5],N:[dry(w,j),5],O:[!!w.newBailer,5],P:[!!w.lid,5],Q:[!!w.gasket,5],R:[!!w.jplug,5],S:[!!w.tap,5],T:[!!w.ms,5],U:[!!w.msd,5],V:[gauged(w),5],W:[!ok,5],X:[[reasonTxt(w),setTxt(w),s&&np(w,j)&&'HydraSleeve, not purged',nsTxt(w,j),lnapl(w),w.dup&&'Dup taken here',...repairs(w),w.notes].filter(Boolean).join('; '),5]}});
   const e=Math.max(33,11+j.wells.length);R[e]={A:['Current property use: '+(j.use||'')]};R[e+1]={A:['Notes: '+(j.obs||'')]};
   const K={2:{A:['Kansas Petroleum Storage Tank Release Trust Fund',1]},3:{A:['Monitoring / OM&M Event Summary Form',1]},4:{A:['Site Name:',6],B:[j.site],F:['Vendor:',6],G:['Larsen & Associates, Inc.']},5:{A:['KDHE ID:',6],B:[j.siteCode],F:['Sampling Tech:',6],H:[j.staff]},6:{A:['Date Sampled:',6],B:[S(j.date),3],F:['Event #:',6],G:[j.event]},8:{A:['Event Frequency: '+(j.freq||''),6]},10:{A:['WELL #',2],B:['SAMPLED (X)',2],C:['GAUGED (X)',2],D:['NOT ACCESSED (X)',2],F:['OTHER*',2],I:['BAILERS** (X)',2]}};
   j.wells.forEach((w,i)=>K[13+i]={A:[w.id,5],B:[w.status==='sampled'?'x':'',5],C:[gauged(w)?'x':'',5],D:[w.status==='noaccess'?'x':'',5],F:[other(w,j),0],I:[w.newBailer?'x':'',5]});
@@ -183,10 +186,10 @@ FF.start({
   info:[['event','Event # (e.g. 1 of 4)'],['water','Water analytical'],['trip','Trip blank analytical'],['bailers','New bailers?'],['an','COC analyses, separated by ;'],['cName','COC contact'],['cPhone','Contact phone'],['cEmail','Contact email'],['cCc','Cc email'],['invTo','Invoice to'],['invEmail','Invoice email'],['po','Purchase order #'],['matrix','COC matrix code'],['labPM','Lab project manager'],['profile','Lab profile / template'],['prelog','Lab prelog / bottle order']],
   officeJob:['freq','noPurge','use','tb','crew','cState'],officeLabels:{event:'Event #',water:'Water analytical',trip:'Trip blank analytical',bailers:'New bailers',an:'COC analyses',cName:'COC contact',cPhone:'Contact phone',cEmail:'Contact email',cCc:'Cc email',invTo:'Invoice to',invEmail:'Invoice email',profile:'Lab profile',prelog:'Lab bottle order',labPM:'Lab project manager'},officeItem:{lock:'work-order lock',tdPlan:'work-order depth',a:'COC analyses'},
   match:['site','siteCode','due','event'],enteredJob:['arrive','depart','hands','remarks','tbNc'],
-  entered:['swl','td','product','actual','start','end','swl2','time','lockOk','lockActual','newLock','dry','newBailer','bolts','tap','lid','gasket','jplug','earBroken','earStripped','padLoose','padBroken','ms','msd','dup','nc','ax','notes','reason'],
+  entered:['swl','td','product','actual','start','end','swl2','time','lockOk','lockActual','newLock','dry','newBailer','newSleeve','bolts','tap','lid','gasket','jplug','earBroken','earStripped','padLoose','padBroken','ms','msd','dup','nc','ax','notes','reason'],
   reseg:['status','reason'],
   newJob:()=>({event:'',freq:'',water:'',trip:'',bailers:'',noPurge:false,use:'',arrive:'',depart:'',departDate:'',crew:'',an:'',tb:'',tbNc:'',matrix:'WT',cName:'',cPhone:'',cEmail:'',cCc:'',invTo:'',invEmail:'',po:'',cState:'Kansas',labPM:'',profile:'',prelog:'',remarks:'',hands:[]}),
-  newItem:()=>({id:'',lock:'',date:'',status:'sampled',hs:'',reason:'',product:'',swl:'',td:'',diam:'2',actual:'',start:'',end:'',dry:'',swl2:'',time:'',lockOk:false,lockActual:'',newLock:'',tdPlan:'',a:'all',ax:null,nc:'',dup:false,dupNc:'',newBailer:false,ms:false,msd:false,bolts:0,tap:0,earBroken:0,earStripped:0,lid:false,gasket:false,jplug:false,padLoose:false,padBroken:false,notes:'',photos:[]}),
+  newItem:()=>({id:'',lock:'',date:'',status:'sampled',hs:'',reason:'',product:'',swl:'',td:'',diam:'2',actual:'',start:'',end:'',dry:'',swl2:'',time:'',lockOk:false,lockActual:'',newLock:'',tdPlan:'',a:'all',ax:null,nc:'',dup:false,dupNc:'',newBailer:false,newSleeve:false,ms:false,msd:false,bolts:0,tap:0,earBroken:0,earStripped:0,lid:false,gasket:false,jplug:false,padLoose:false,padBroken:false,notes:'',photos:[]}),
   jobLine:j=>j.event&&'Event '+j.event,
   top:j=>`<div class="grid"><label class="f">Date<input type="date" data-j="date" value="${esc(j.date)}"></label><label class="f" style="grid-column:span 2">Field staff<input type="text" data-j="staff" value="${esc(j.staff)}" placeholder="First and last names" list="crew" autocomplete="off"><datalist id="crew">${split(j.crew).map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>${time('Arrival','arrive',j.arrive,1)}<label class="f">Departure date<input type="date" data-j="departDate" value="${esc(j.departDate||j.date)}"></label>${time('Departure','depart',j.depart,1)}</div>
     <div class="sec"><div class="lab">Sampling method, all wells <span class="mute" style="font-weight:500">One well different? Change it on that well.</span></div>${jobMethod(j)}</div>`,
@@ -208,7 +211,7 @@ FF.start({
   },
   sigHint:'Also signs the KDHE summary and "Collected by" on the COC.',foot:[['pdf','Make PDFs']],
   card,checks,done,side,
-  sum:(w,j)=>w.status==='noaccess'?`Not accessed${w.reason?': '+w.reason:''}`:[w.status==='gauged'?'Gauged only':setTxt(w)||np(w,j)&&'HydraSleeve',filled(w.swl)&&'SWL '+w.swl,filled(w.td)&&'TD '+w.td,w.status==='sampled'&&w.time&&t12(w.time),(w.photos||[]).length&&n1(w.photos.length,'photo')].filter(Boolean).join(' · ')||(w.lock?'Lock '+w.lock:''),
+  sum:(w,j)=>w.status==='noaccess'?`Not accessed${w.reason?': '+w.reason:''}`:[w.status==='gauged'?'Gauged only':setTxt(w)||np(w,j)&&(ns(w,j)?'HydraSleeve, new one set':'HydraSleeve'),filled(w.swl)&&'SWL '+w.swl,filled(w.td)&&'TD '+w.td,w.status==='sampled'&&w.time&&t12(w.time),(w.photos||[]).length&&n1(w.photos.length,'photo')].filter(Boolean).join(' · ')||(w.lock?'Lock '+w.lock:''),
   after(w,j,el){
     const c=calc(w),a=el.querySelector('[data-calc]');if(a)a.textContent=c==null?'3 well volumes':`Calculated ${fmt(c)} gal`;
     const d=el.querySelector('[data-dry]');if(d)d.innerHTML=!w.dry&&dry(w,j)?`<span class="ref">${dry(w,j)==='Y'?'Yes':'No'}, from the gallons</span>`:'';
@@ -218,7 +221,7 @@ FF.start({
   act(b,w,j,put,i){if(b.dataset.wm){w.hs=(b.dataset.wm==='Y')===!!j.noPurge?'':b.dataset.wm;FF.redraw(i);return true}if(b.dataset.full!=null){const c=calc(w);if(c==null)FF.msg('Enter the depths first','The purge volume needs the static water level and total depth.');else put('actual',fmt(c));return true}},
   totals:j=>{const s=j.wells.filter(w=>w.status==='sampled'),g=j.wells.reduce((a,w)=>a+(w.status==='sampled'&&!np(w,j)?num(w.actual)||0:0),0),B=j.wells.reduce((a,w)=>a+(+w.bolts||0),0);
     const z=cnt(j,'set');
-    return [...(s.length||!z?[[`${s.filter(w=>w.time).length} of ${s.length}`,'wells sampled']]:[]),...(z?[[`${j.wells.filter(w=>w.status==='set'&&done(w,j)).length} of ${z}`,'HydraSleeves set']]:[]),[cnt(j,'gauged')-z,'gauged only'],[cnt(j,'noaccess'),'not accessed'],...((s.length||z)&&s.every(w=>np(w,j))?[]:[[fmt(g)+' gal','purge water']]),[j.wells.filter(w=>w.newBailer).length,'new bailers'],...(B?[[B,'bolts replaced']]:[])]},
+    return [...(s.length||!z?[[`${s.filter(w=>w.time).length} of ${s.length}`,'wells sampled']]:[]),...(z?[[`${j.wells.filter(w=>w.status==='set'&&done(w,j)).length} of ${z}`,'HydraSleeves set']]:[]),...(s.some(w=>np(w,j))&&(!lastEvent(j)||s.some(w=>ns(w,j)))?[[`${s.filter(w=>ns(w,j)).length} of ${s.filter(w=>np(w,j)).length}`,'new sleeves set']]:[]),[cnt(j,'gauged')-z,'gauged only'],[cnt(j,'noaccess'),'not accessed'],...((s.length||z)&&s.every(w=>np(w,j))?[]:[[fmt(g)+' gal','purge water']]),[j.wells.filter(w=>w.newBailer).length,'new bailers'],...(B?[[B,'bolts replaced']]:[])]},
   prints:[],
   files:j=>[excel(j)]
 });

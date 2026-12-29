@@ -49,7 +49,7 @@ SP.form=async(j,X,photos)=>{
       if(w.status==='noaccess'){span('Not accessed: '+w.reason,1,10);v(w.lock,10);continue}
       v(w.product,1);v(w.swl,2);v(w.td,3);
       if(X.gauged(w))span(w.status==='set'?'HydraSleeve set, not sampled':'Gauged only',4,10);
-      else{if(X.np(w,j))span('HydraSleeve, not purged',4,9);else{v(fmt(X.calc(w)),4);v(w.actual,5);v(w.start,6);v(w.end,7);v(w.swl2,8)}v(w.time?(when(j,w)!==j.date?fmtDate(when(j,w)).replace(/\/\d+$/,'')+' ':'')+w.time:'',9)}
+      else{if(X.np(w,j))span(X.ns(w,j)?'HydraSleeve, not purged. New sleeve set.':'HydraSleeve, not purged',4,9);else{v(fmt(X.calc(w)),4);v(w.actual,5);v(w.start,6);v(w.end,7);v(w.swl2,8)}v(w.time?(when(j,w)!==j.date?fmtDate(when(j,w)).replace(/\/\d+$/,'')+' ':'')+w.time:'',9)}
       v(X.lockOld(w),10);v(w.newLock,11);
       [[X.dry(w,j),12],[w.newBailer?'Y':X.np(w,j)||w.status==='set'?'':'N',13]].forEach(([a,c])=>{D.box(p,'Y  /  N',xs[c],xs[c+1],y,y+h,{s:8.5});if(a){const m=(xs[c]+xs[c+1])/2+(a==='Y'?-6.6:6.4);D.oval(p,m-5.2,m+5.2,y+h/2-5.4,y+h/2+5.4)}});
     }
