@@ -48,10 +48,10 @@ SP.form=async(j,X,photos)=>{
       const span=(t,a,b)=>{p.drawRectangle({x:xs[a]+.5,y:612-y-h+.5,width:xs[b]-xs[a]-1,height:h-1,color:rgb(1,1,1)});D.box(p,t,xs[a],xs[b],y,y+h,{s:8.5})};
       if(w.status==='noaccess'){span('Not accessed: '+w.reason,1,10);v(w.lock,10);continue}
       v(w.product,1);v(w.swl,2);v(w.td,3);
-      if(w.status==='gauged')span('Gauged only',4,10);
+      if(X.gauged(w))span(w.status==='set'?'HydraSleeve set, not sampled':'Gauged only',4,10);
       else{if(X.np(w,j))span('HydraSleeve, not purged',4,9);else{v(fmt(X.calc(w)),4);v(w.actual,5);v(w.start,6);v(w.end,7);v(w.swl2,8)}v(w.time?(when(j,w)!==j.date?fmtDate(when(j,w)).replace(/\/\d+$/,'')+' ':'')+w.time:'',9)}
       v(X.lockOld(w),10);v(w.newLock,11);
-      [[X.dry(w,j),12],[w.newBailer?'Y':X.np(w,j)?'':'N',13]].forEach(([a,c])=>{D.box(p,'Y  /  N',xs[c],xs[c+1],y,y+h,{s:8.5});if(a){const m=(xs[c]+xs[c+1])/2+(a==='Y'?-6.6:6.4);D.oval(p,m-5.2,m+5.2,y+h/2-5.4,y+h/2+5.4)}});
+      [[X.dry(w,j),12],[w.newBailer?'Y':X.np(w,j)||w.status==='set'?'':'N',13]].forEach(([a,c])=>{D.box(p,'Y  /  N',xs[c],xs[c+1],y,y+h,{s:8.5});if(a){const m=(xs[c]+xs[c+1])/2+(a==='Y'?-6.6:6.4);D.oval(p,m-5.2,m+5.2,y+h/2-5.4,y+h/2+5.4)}});
     }
     y+=4;D.box(p,'Current property use: '+(j.use||''),L,600,y,y+13,{a:'l',s:8.5,b:1});D.line(p,L,y+13,600,y+13);
     D.box(p,'Call the office for instructions if access to a well cannot be obtained or a sample cannot be collected.',L,600,y+14,y+24,{a:'l',s:7.5});
@@ -79,8 +79,8 @@ SP.kdhe=async(j,X)=>{
   for(let q=0;q<P.length;q++){
     const p=await D.page('kdhe.pdf');[[j.site,98,287,66],[j.siteCode,98,287,87],[X.dates(j),98,287,108],[j.staff,356,484,87],[j.event,331,484,108]].forEach(([t,a,b,y])=>D.box(p,t,a,b,y,y+13,{a:'l',s:9.5,one:1}));
     if(O[j.freq])D.oval(p,O[j.freq][0],O[j.freq][1],132,150);
-    P[q].forEach((w,i)=>{const c=(t,k,o)=>D.box(p,t,V[k],V[k+1],T[i],T[i+1],o);c(w.id,0,{a:'l',s:9.5});if(w.status==='sampled'&&w.time)c('X',1,{b:1,s:11});if(w.status==='gauged')c('X',2,{b:1,s:11});if(w.status==='noaccess')c('X',3,{b:1,s:11});c(X.other(w,j),4,{a:'l',s:8});if(w.newBailer)c('X',5,{b:1,s:11})});
-    if(q===P.length-1)[[1,w=>w.status==='sampled'&&w.time],[2,w=>w.status==='gauged'],[3,w=>w.status==='noaccess'],[5,w=>w.newBailer]].forEach(([k,f])=>D.box(p,String(j.wells.filter(f).length),V[k],V[k+1],653.7,674.5,{b:1,s:10}));
+    P[q].forEach((w,i)=>{const c=(t,k,o)=>D.box(p,t,V[k],V[k+1],T[i],T[i+1],o);c(w.id,0,{a:'l',s:9.5});if(w.status==='sampled'&&w.time)c('X',1,{b:1,s:11});if(X.gauged(w))c('X',2,{b:1,s:11});if(w.status==='noaccess')c('X',3,{b:1,s:11});c(X.other(w,j),4,{a:'l',s:8});if(w.newBailer)c('X',5,{b:1,s:11})});
+    if(q===P.length-1)[[1,w=>w.status==='sampled'&&w.time],[2,X.gauged],[3,w=>w.status==='noaccess'],[5,w=>w.newBailer]].forEach(([k,f])=>D.box(p,String(j.wells.filter(f).length),V[k],V[k+1],653.7,674.5,{b:1,s:10}));
     if(P.length>1)D.box(p,`Page ${q+1} of ${P.length}`,484,580,20,30,{s:8});
     await D.sig(p,j.sig,290,480,738,767);
   }

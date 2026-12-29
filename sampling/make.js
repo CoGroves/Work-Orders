@@ -1,8 +1,8 @@
 MK.start({title:'Make a sampling job link',short:'GW Sampling',tag:'gw-sampling',list:'wells',one:'well',many:'wells',
   hint:'The site\'s <i>Sampling Form.xlsx</i> (best, since it has the lab details) or its monitoring work order.',
-  fields:[{k:'event',l:'Event # (check this)'},{k:'freq',l:'Event frequency (check this)',o:[['','Crew picks'],['Annual','Annual'],['Semi-Annual','Semi-Annual'],['Quarterly','Quarterly'],['Monthly','Monthly']]},{k:'noPurge',l:'Sampling method',o:[['','Purge and sample'],['Y','HydraSleeve (no purge)']]},{k:'bailers',l:'New bailers?'},{k:'water',l:'Water analytical'},{k:'trip',l:'Trip blank analytical'},
+  fields:[{k:'event',l:'Event # (check this)'},{k:'freq',l:'Event frequency (check this)',o:[['','Crew picks'],['Annual','Annual'],['Semi-Annual','Semi-Annual'],['Quarterly','Quarterly'],['Monthly','Monthly']]},{k:'noPurge',l:'Sampling method',o:[['','Purge and sample'],['Y','HydraSleeve (no purge)'],['S','Set HydraSleeves only, sample later']]},{k:'bailers',l:'New bailers?'},{k:'water',l:'Water analytical'},{k:'trip',l:'Trip blank analytical'},
     {h:'Chain of custody (Pace)'},{k:'an',l:'Analyses, in COC column order, separated by ;',w:1},{k:'tb',l:'Trip blank gets analysis # (blank = no trip blank)'},{k:'matrix',l:'Matrix code'},{k:'cName',l:'Report to'},{k:'cPhone',l:'Phone'},{k:'cEmail',l:'Email'},{k:'cCc',l:'Cc email'},{k:'invTo',l:'Invoice to'},{k:'invEmail',l:'Invoice email'},{k:'labPM',l:'Lab project manager'},{k:'profile',l:'Lab profile / template'},{k:'prelog',l:'Lab prelog / bottle order'}],
-  cols:[{k:'id',l:'Well, in sample order'},{k:'lock',l:'KDHE lock (old)'},{k:'status',l:'Do what',o:[['sampled','Sample'],['gauged','Gauge only']]},{k:'diam',l:'Diameter',o:[['1','1"'],['2','2"'],['4','4"'],['5','5"'],['6','6"']]},{k:'tdPlan',l:'~Depth (ft)'},{k:'a',l:'Analysis #s'}],
+  cols:[{k:'id',l:'Well, in sample order'},{k:'lock',l:'KDHE lock (old)'},{k:'status',l:'Do what',o:[['sampled','Sample'],['set','Set HydraSleeve'],['gauged','Gauge only']]},{k:'diam',l:'Diameter',o:[['1','1"'],['2','2"'],['4','4"'],['5','5"'],['6','6"']]},{k:'tdPlan',l:'~Depth (ft)'},{k:'a',l:'Analysis #s'}],
   blank:()=>({id:'',lock:'',status:'sampled',diam:'2',tdPlan:'',a:'all'}),
   parse(wb,W){
     const wells=[],seen=new Set(),K=s=>String(s).toUpperCase(),add=(S,r0,ci,cl)=>{for(let r=r0;r<=Math.min(S.end,r0+30);r++){const id=S.t(r,ci);if(/^(current property|call the office)/i.test(id))break;if(!id||id==='0'||/^\d+"\s*well/i.test(id)||seen.has(K(id)))continue;seen.add(K(id));wells.push({id,lock:MK.lock(S.cell(r,cl)),status:'sampled',diam:'2',tdPlan:'',a:'all'})}};
@@ -28,11 +28,16 @@ MK.start({title:'Make a sampling job link',short:'GW Sampling',tag:'gw-sampling'
     const f=wb.files||{};for(const n in f)if(/worksheets\/sheet\d+\.xml$/.test(n)){const m=MK.raw(wb,n).match(/<formula1>(?:"|&quot;)([^<]*?,[^<]*?)(?:"|&quot;)<\/formula1>/);if(m&&/[a-z] [A-Z]/.test(m[1])){o.crew=m[1].split(',').map(s=>s.trim()).join('; ');break}}
     const V=MK.sheet(wb,'KDHE Invoice Form')||MK.sheet(wb,'Summary');let freq='';
     for(const n in f)if(/drawings\/drawing\d+\.xml$/.test(n)){const m=MK.raw(wb,n).match(/<xdr:from><xdr:col>(\d+)<\/xdr:col><xdr:colOff>-?\d+<\/xdr:colOff><xdr:row>([5-7])<\/xdr:row>(?:(?!CellAnchor>)[\s\S])*?prst="ellipse"/);if(m)freq=+m[1]<=1?'Annual':+m[1]===2?'Semi-Annual':+m[1]<=4?'Quarterly':'Monthly'}
-    return{...o,wells,event:V?V.t(5,6):'',freq,water,trip,bailers:MK.na(W.label('New Bailers')),_warn:warn,_n:parseInt(W.label('Total wells to SAMPLE'))||null,_g:parseInt(W.label('Total wells GAUGE ONLY'))||0};
+    const event=V?V.t(5,6):'';
+    if(/^0\s*of\b/i.test(event)){o.noPurge='S';wells.forEach(w=>w.status='set');warn.push(`This is event ${event}, so every well is marked Set HydraSleeve. Change the sampling method above if that is wrong.`)}
+    return{...o,wells,event,freq,water,trip,bailers:MK.na(W.label('New Bailers')),_warn:warn,_n:parseInt(W.label('Total wells to SAMPLE'))||null,_g:parseInt(W.label('Total wells GAUGE ONLY'))||0};
   },
-  warn(j){const L=j.wells.filter(w=>w.id),s=L.filter(w=>w.status==='sampled').length,g=L.length-s,o=[],m=L.filter(w=>!w.lock).map(w=>w.id);
+  warn(j){const L=j.wells.filter(w=>w.id),z=L.filter(w=>w.status==='set').length,s=L.filter(w=>w.status==='sampled').length,g=L.length-s-z,o=[],m=L.filter(w=>!w.lock).map(w=>w.id);
     if(!L.length)o.push('No wells found on the sampling form tab. Add them here.');
-    if(j._n&&j._n!==s)o.push(`The work order says ${j._n} wells to sample, but ${s} ${s===1?'is':'are'} listed.`);
-    if(j._g!==g)o.push(`The work order says ${j._g} gauge only, but ${g} ${g===1?'is':'are'} marked.`);
+    if(z){const t=(j._n||0)+(j._g||0);if(t&&t!==L.length)o.push(`The work order counts ${t} wells, but ${L.length} are listed.`)}
+    if(!z&&j._n&&j._n!==s)o.push(`The work order says ${j._n} wells to sample, but ${s} ${s===1?'is':'are'} listed.`);
+    if(!z&&j._g!==g)o.push(`The work order says ${j._g} gauge only, but ${g} ${g===1?'is':'are'} marked.`);
     if(m.length)o.push(`No lock number for ${m.join(', ')}.`);if(!j.site)o.push('Site name is blank.');return o}
 });
+/* Picking the method for the whole job also sets each well. */
+document.querySelector('[data-f="noPurge"]').addEventListener('input',e=>{const S=e.target.value==='S';document.querySelectorAll('[data-c="status"]').forEach(x=>{const v=S?(x.value==='sampled'?'set':x.value):(x.value==='set'?'sampled':x.value);if(v!==x.value){x.value=v;x.dispatchEvent(new Event('input',{bubbles:true}))}})});
