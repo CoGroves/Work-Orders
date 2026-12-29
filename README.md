@@ -17,3 +17,14 @@ The `gh-pages` branch hosts the **Well Abandonment Form** iPad web app.
 No site data is stored in this repository.
 
 To update the app: edit `index.html`, bump `VERSION` in `sw.js`, and commit to `gh-pages`.
+
+## Other field forms (each is its own app with its own icon)
+
+| Form | On the iPad | Office page to make a job link |
+|---|---|---|
+| Groundwater Sampling | https://cogroves.github.io/Work-Orders/sampling/ | https://cogroves.github.io/Work-Orders/sampling/make.html |
+
+- To load a job into the home-screen app: copy the link, open the icon, tap **Paste job link**.
+- **Make PDFs** builds the sampling form, KDHE event summary and Pace chain of custody as PDF files on the iPad, with signatures. The blank backgrounds (`pace.pdf`, `kdhe.pdf`) come from the office workbook; if Pace revises its form, replace the file and check the positions in `sampling/pdf.js`.
+- The sampling form's Excel copy uses the same layout as the current `Sampling Form.xlsx`.
+- `shared/` holds code shared with other field forms. After changing it or the form, bump `VERSION` in `sampling/sw.js`.
