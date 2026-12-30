@@ -1,18 +1,21 @@
 // Keeps the Groundwater Sampling Form working with no signal.
 // Bump VERSION whenever this form or anything in ../shared changes so iPads pick up the new copy.
-const PRE = 'gs-', VERSION = PRE + 'v1';
-const FILES = ['./', './index.html', './app.js', './pdf.js', './pdf-lib.min.js', './pace.pdf', './kdhe.pdf', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png',
-  '../shared/core.css', '../shared/core.js', '../shared/logo.png'];
+const PRE = 'gs-', VERSION = PRE + 'v2';
+const FILES = ['./', './index.html', './app.js', './guide.js', './pdf.js', './pdf-lib.min.js', './pace.pdf', './kdhe.pdf', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png',
+  '../shared/core.css', '../shared/core.js', '../shared/logo.png', '../shared/ref.js', '../shared/viewer/pdf.min.js', '../shared/viewer/pdf.worker.min.js'];
+// Reference PDFs. The form still installs if one of these is missing.
+const DOCS = ['../reference/mon-rfp-rev8.pdf'];
 
 const fill = async () => { const c = await caches.open(VERSION); for (const f of FILES) if (!(await c.match(f))) await c.add(f); };
-self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
+const guides = async () => { const c = await caches.open(VERSION); for (const f of DOCS) if (!(await c.match(f))) await c.add(f).catch(() => {}); };
+self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(guides).then(() => self.skipWaiting())));
 // Only clears this form's own old copies. The other field forms share this web address.
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(ks => Promise.all(ks.filter(k => k.startsWith(PRE) && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   // Opening the form with signal also puts back any file missing from the offline copy.
-  if (e.request.mode === 'navigate') e.waitUntil(fill().catch(() => {}));
+  if (e.request.mode === 'navigate') e.waitUntil(fill().catch(() => {}).then(guides));
   e.respondWith(fetch(e.request).then(r => {
     if (r.ok && !new URL(e.request.url).search) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
     return r;
