@@ -570,9 +570,13 @@ function unpackShort(a){
   return {site,address,siteCode,due,state,pm,footage,siteNotes,wells:(wells||[]).map(([id,lock,surface,td])=>({id,lock,surface,td}))};
 }
 function fromLink(){
-  const q=location.search.slice(1);
+  const q=location.search.slice(1); if(!q)return false;
+  history.replaceState(null,'',location.pathname);
+  return loadQuery(q);
+}
+/* q = the part of a job link after "?" (from the address bar or a pasted link) */
+function loadQuery(q){
   if(/^z[\w-]+$/.test(q)){
-    history.replaceState(null,'',location.pathname);
     if(typeof DecompressionStream==='undefined'){msg('Update this iPad','This job link needs iPadOS 16.4 or newer. Update the iPad, or ask the office for the job file instead.');return false}
     return (async()=>{try{
       const b=q.slice(1).replace(/-/g,'+').replace(/_/g,'/'), bin=atob(b+'==='.slice((b.length+3)%4)), bytes=Uint8Array.from(bin,ch=>ch.charCodeAt(0));
@@ -580,13 +584,29 @@ function fromLink(){
       importJob(unpackShort(JSON.parse(txt)));return true;
     }catch(e){msg('Link didn\'t work','That job link looks incomplete. Ask the office to send it again.');return false}})();
   }
-  let p=new URLSearchParams(location.search).get('job');
+  let p=new URLSearchParams(q).get('job');
   if(!p&&/^eyJ[\w-]+$/.test(q))p=q; if(!p)return false;
   try{
     const b=p.replace(/-/g,'+').replace(/_/g,'/'), s=decodeURIComponent(escape(atob(b+'==='.slice((b.length+3)%4))));
-    history.replaceState(null,'',location.pathname); importJob(JSON.parse(s)); return true;
-  }catch(e){history.replaceState(null,'',location.pathname);msg('Link didn\'t work','That job link looks incomplete. Ask the office to send it again.');return false}
+    importJob(JSON.parse(s)); return true;
+  }catch(e){msg('Link didn\'t work','That job link looks incomplete. Ask the office to send it again.');return false}
 }
+/* Paste job link: links tapped in email open in Safari, whose jobs are separate from the home-screen app */
+function queryFromText(t){const m=String(t||'').trim().match(/\?(z[\w-]{10,}|eyJ[\w-]{10,}|job=[\w-]{10,})/);return m?m[1]:null}
+function pasteDialog(prefill){
+  msg('Paste job link',`<p style="margin:0 0 8px">Copy the job link from the office email or text (press and hold the link, then <b>Copy</b>), then paste it here.</p><textarea id="pasteBox" style="width:100%;min-height:110px" placeholder="Paste the job link here">${esc(prefill||'')}</textarea>`,
+    [['Cancel',''],['Load job','pri',()=>{const q=queryFromText(document.getElementById('pasteBox').value);if(!q){setTimeout(()=>msg('That isn\'t a job link','Copy the whole link from the office email and try again.'),50);return}const r=loadQuery(q);if(r&&r.then)r.then(ok=>{if(!ok)renderJobs()})}]]);
+  setTimeout(()=>{const b=document.getElementById('pasteBox');if(b&&!prefill)b.focus()},100);
+}
+$('#pasteJob').addEventListener('click',async()=>{
+  let t='';try{t=await navigator.clipboard.readText()}catch(e){}
+  const q=queryFromText(t);
+  if(q){const r=loadQuery(q);if(r&&r.then)r.then(ok=>{if(!ok)renderJobs()});}
+  else pasteDialog(t&&t.length<4000?'':'');
+});
+/* In Safari on an iPad/iPhone, say that jobs here are separate from the home-screen app */
+{const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches, apple=/iPad|iPhone/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+ const t=document.getElementById('safariTip'); if(t)t.hidden=standalone||!apple;}
 
 load();
 {const r=fromLink(); if(r===false)renderJobs(); else if(r&&r.then)r.then(ok=>{if(!ok)renderJobs()});}
