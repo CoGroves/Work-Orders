@@ -33,6 +33,7 @@ REF.start({
     ['Trip blanks','One in each cooler with groundwater samples for VOCs. Not required for containers with samples for LRH, MRH, HRH or PAHs, or with only soil samples.','3.3.2.14',14],
     ['LNAPL samples','Ship them in a separate container from groundwater samples.','3.3.2.13',14]]],
   ['Before you leave',[
+    ['Domestic wells','A Domestic Well Contact Form goes with the first monitoring report. It is needed again for a renewed scope of work, or if the contact or well use changes.','Appendix 3',38],
     ['Well tags','Put a locking black tag on each J-plug after gauging or sampling, and record the number.','3.3.2.16',14],
     ['Small repairs','Be ready to fix bolts, J-plugs, lids and gaskets on the spot. Write each repair in the notes and on the event summary form, or it won\'t be reimbursed.','3.3.2.4',12],
     ['Wastewater','Never store it on site.','3.3.3',14],

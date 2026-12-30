@@ -29,6 +29,8 @@ const dry=(w,j)=>{if(np(w,j)||typ(w))return'';if(w.dry)return w.dry;if(w.status!
 /* Pulled one sleeve, sampled it, and set the next one on the same visit */
 const ns=(w,j)=>w.status==='sampled'&&np(w,j)&&!!w.newSleeve,nsTxt=(w,j)=>ns(w,j)&&'New HydraSleeve set';
 const lastEvent=j=>{const m=/^(\d+)\s*of\s*(\d+)/i.exec(j.event||'');return !!m&&+m[1]>=+m[2]};
+/* event 1, or no event number yet */
+const firstEvent=j=>{const m=/^(\d+)/.exec(String(j.event||'').trim());return !m||+m[1]<=1};
 const lockOld=w=>w.lockOk?w.lock:(w.lockActual||'');
 const lockShown=w=>lockOld(w)||w.lock;
 const t12=t=>t||''; /* 24-hour, like the paper form and the spreadsheet */
@@ -46,6 +48,7 @@ function checks(w,j){
   if(T){
     if(T==='D'){const r=ran(w);add(w.start?true:null,'Time the water was turned on');add(r==null?null:r>=RUN,r==null?`Water ran at least ${RUN} minutes`:r<0?`Sample time ${w.time} is before the water was turned on (${w.start})`:`Water ran ${r} minute${r===1?'':'s'} before sampling`,r!=null&&r<RUN?`Run it at least ${RUN} minutes before sampling`:'')}
     add(w.time?true:null,'Sample time recorded');
+    if(T==='D')add(null,firstEvent(j)?'Domestic Well Contact Form: get the details for this report':'Domestic Well Contact Form: update it if the contact or well use changed','KDHE wants it with the first report, a renewed scope of work, and any change');
   }else{
   const swl=num(w.swl),td=num(w.td),pr=num(w.product);
   if(w.diam==='C'&&w.status==='sampled'&&!np(w,j))add(dia(w)>0?true:null,dia(w)>0?`Custom diameter ${fmt(dia(w))}"`:'Type the custom diameter');
@@ -180,7 +183,7 @@ async function makePDF(keys){
   catch(e){console.error(e);FF.msg('Could not make the PDF',/room for/.test(e.message)?esc(e.message)+' Remove some, or split them between two jobs.':'Open the form once with signal so it can store the blank forms, then try again.')}
 }
 function pdfMenu(){
-  const j=FF.cur(),so=setOnly(j),M=Object.entries(MAKE).filter(([k])=>k!=='coc'||!so),open=j.wells.filter(w=>!done(w,j)).map(w=>w.id||'new well'),h=(j.hands||[])[0]||{},nn=lastEvent(j)?[]:j.wells.filter(w=>w.status==='sampled'&&np(w,j)&&!w.newSleeve).map(w=>w.id),short=j.wells.filter(w=>typ(w)==='D'&&ran(w)!=null&&ran(w)<RUN).map(w=>w.id),I=[short.length&&`Water ran less than ${RUN} minutes: ${short.join(', ')}.`,nn.length&&`New sleeve not marked: ${nn.join(', ')}.`,open.length&&`Not finished: ${open.join(', ')}.`,!j.staff&&'Field staff name is blank.',!j.sig&&'The field staff signature is missing.',!j.freq&&'KDHE summary: event frequency is not picked.',!so&&!h.rs&&'COC: not signed as relinquished yet.',...cocIssues(j).map(x=>'COC: '+x)].filter(Boolean);
+  const j=FF.cur(),so=setOnly(j),M=Object.entries(MAKE).filter(([k])=>k!=='coc'||!so),open=j.wells.filter(w=>!done(w,j)).map(w=>w.id||'new well'),h=(j.hands||[])[0]||{},nn=lastEvent(j)?[]:j.wells.filter(w=>w.status==='sampled'&&np(w,j)&&!w.newSleeve).map(w=>w.id),short=j.wells.filter(w=>typ(w)==='D'&&ran(w)!=null&&ran(w)<RUN).map(w=>w.id),dom=firstEvent(j)?j.wells.filter(w=>typ(w)==='D').map(w=>w.id):[],I=[dom.length&&`Reminder: KDHE needs a Domestic Well Contact Form with this report for ${dom.join(', ')}.`,short.length&&`Water ran less than ${RUN} minutes: ${short.join(', ')}.`,nn.length&&`New sleeve not marked: ${nn.join(', ')}.`,open.length&&`Not finished: ${open.join(', ')}.`,!j.staff&&'Field staff name is blank.',!j.sig&&'The field staff signature is missing.',!j.freq&&'KDHE summary: event frequency is not picked.',!so&&!h.rs&&'COC: not signed as relinquished yet.',...cocIssues(j).map(x=>'COC: '+x)].filter(Boolean);
   FF.msg('Make PDFs',`${I.length?`<div class="warn" style="margin:0 0 14px">${I.map(esc).join('<br>')}</div>`:''}<div style="display:grid;gap:10px">${M.map(([k,v])=>`<button type="button" class="btn" data-mk="${k}">${v[0]}</button>`).join('')}<button type="button" class="btn pri" data-mk="${M.map(m=>m[0]).join()}">${so?'Both':'All three'}</button></div>`,[['Close','']]);
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>makePDF(b.dataset.mk.split(',')));
 }
