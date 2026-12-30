@@ -26,6 +26,16 @@ const hasProduct=w=>num(w.product)!=null&&!typ(w);
 /* HydraSleeve wells are gauged and sampled but never purged. The event button sets every well; a well can differ (w.hs = Y or N). */
 const np=(w,j)=>typ(w)?false:w.hs?w.hs==='Y':!!j.noPurge;
 const dry=(w,j)=>{if(np(w,j)||typ(w))return'';if(w.dry)return w.dry;if(w.status!=='sampled')return'';const a=num(w.actual),c=calc(w);return a==null||c==null?'':(a+1e-9>=c?'N':'Y')};
+/* Recharge before sampling. 80% of the water column is Larsen's target; the RFP only says as close as possible to static.
+   The 2 to 24 hour window for a well purged dry is from KDHE SOP BER-01. */
+const BACK=80,WAIT=120;
+const backTo=w=>{const h=col(w);return h>0?Math.floor((num(w.swl)+h*(1-BACK/100))*100+1e-6)/100:null};
+const back=(w,j)=>{const h=col(w),b=np(w,j)||typ(w)||w.status!=='sampled'?null:num(w.swl2);return h>0&&b!=null?Math.min(100,Math.max(0,(num(w.td)-b)/h*100)):null};
+const isBack=p=>p+1e-6>=BACK;
+/* minutes from the end of purging to the sample. A sample time earlier than the purge end is read as the next day. */
+const waited=w=>{const e=mins(w.end),t=mins(w.time);return e==null||t==null?null:t<e?{m:t+1440-e,next:true}:{m:t-e}};
+const early=(w,j)=>{const g=dry(w,j)==='Y'?waited(w):null;return !!g&&g.m<WAIT};
+const hm=m=>(m>=60?Math.floor(m/60)+' hr':'')+(m%60||m<60?(m>=60?' ':'')+m%60+' min':'');
 /* Pulled one sleeve, sampled it, and set the next one on the same visit */
 const ns=(w,j)=>w.status==='sampled'&&np(w,j)&&!!w.newSleeve,nsTxt=(w,j)=>ns(w,j)&&'New HydraSleeve set';
 const lastEvent=j=>{const m=/^(\d+)\s*of\s*(\d+)/i.exec(j.event||'');return !!m&&+m[1]>=+m[2]};
@@ -60,9 +70,13 @@ function checks(w,j){
       add(c==null||a==null?null:a+1e-9>=c||w.dry==='Y',c==null||a==null?'Purged 3 well volumes, or bailed dry':a+1e-9>=c?`Purged ${fmt(a)} of ${fmt(c)} gal`:d==='Y'&&w.dry==='Y'?`Bailed dry at ${fmt(a)} of ${fmt(c)} gal`:`Purged ${fmt(a)} of ${fmt(c)} gal. Tap Bailed dry: Y if it went dry.`,GPF[dia(w)]?'3 well volumes, from the form\'s purge table':'3 well volumes, worked out from the diameter');
       const s=mins(w.start),e=mins(w.end),t=mins(w.time);
       add(s==null||e==null?null:e>=s,s!=null&&e!=null&&e<s?'Purge end is before purge start':'Purge end is after purge start');
-      add(e==null||t==null?null:t>=e,e!=null&&t!=null&&t<e?`Sample time ${t12(w.time)} is before purging ended (${t12(w.end)})`:'Sampled after purging ended');
+      if(d==='Y'){const g=waited(w);
+        add(g==null||(g.next&&g.m>=WAIT)?null:g.m>=WAIT,g==null?'Bailed dry: wait 2 to 24 hours before sampling':g.next?(g.m>=WAIT?`Sample time is earlier than the purge end. If it was sampled the next day, that is ${hm(g.m)} after purging.`:`Sample time ${t12(w.time)} doesn't fit with purging ended at ${t12(w.end)}`):`Bailed dry, sampled ${hm(g.m)} after purging`,g&&g.next&&g.m>=WAIT?'Set the date at the top of this well to the day it was sampled':g&&g.m<WAIT?'KDHE SOP: no sooner than 2 hours after purging a well dry':'KDHE SOP BER-01, for a well purged dry')}
+      else add(e==null||t==null?null:t>=e,e!=null&&t!=null&&t<e?`Sample time ${t12(w.time)} is before purging ended (${t12(w.end)})`:'Sampled after purging ended');
     }else{add(w.time?true:null,'Sample time recorded');if(w.newSleeve||!lastEvent(j))add(w.newSleeve?true:null,'New sleeve set for the next event')}
-    const s2=np(w,j)?null:num(w.swl2);if(s2!=null&&td!=null)add(s2<=td,s2<=td?'Water level before sampling recorded':'Water level before sampling is deeper than the well');
+    if(!np(w,j)){const s2=num(w.swl2),p=back(w,j),dy=dry(w,j)==='Y';
+      if(s2!=null&&td!=null&&s2>td)add(false,'Water level before sampling is deeper than the well');
+      else add(p==null?null:isBack(p),p==null?`Water back to at least ${BACK}% before sampling`:`Water was ${Math.floor(p+1e-6)}% back before sampling`,p!=null&&!isBack(p)?'Wait longer if you can. If not, write the recharge rate in the notes and contact the KDHE project manager.':dy?'KDHE SOP: usually about 90% for a well bailed dry':'RFP: as close as possible to static')}
   }
   add(w.lockOk?true:(w.lock&&w.lockActual?lockKey(w.lockActual)===lockKey(w.lock):(w.lockActual?true:null)),w.lock&&w.lockActual&&!w.lockOk&&lockKey(w.lockActual)!==lockKey(w.lock)?`Lock on the well (${w.lockActual}) doesn't match the work order (${w.lock})`:'Old KDHE lock checked');
   const k=lockKey(w.newLock),dup=k&&j.wells.find(x=>x!==w&&lockKey(x.newLock)===k),same=k&&j.wells.find(x=>k===lockKey(lockShown(x)));
@@ -103,7 +117,9 @@ function side(w,j,R){
   if(!np(w,j)&&w.status==='sampled'){
     x.push(c==null?`<span class="mute">Enter ${h==null?'water level and total depth':'the well diameter'} to see the purge volume.</span>`:`<b>Purge ${fmt(c)} gal</b><br>${fmt(h)} ft of water in a ${fmt(dia(w))}" well, 3 volumes, rounded up to the next ¼ gal.`);
   }else if(h!=null)x.push(`${fmt(h)} ft of water in the well.${np(w,j)&&w.status==='sampled'?' HydraSleeve: no purging needed.':''}`);
-  const s=num(w.swl),s2=np(w,j)?null:num(w.swl2);if(s!=null&&s2!=null&&s2-s>.005)x.push(`Water is ${fmt(s2-s)} ft lower than before purging.`);
+  const s=num(w.swl),s2=np(w,j)?null:num(w.swl2);if(!np(w,j)&&w.status==='sampled'&&s2==null&&backTo(w)!=null){const e=mins(w.end),d=dry(w,j)==='Y';
+    x.push(`<b>Sample when water is at ${fmt(backTo(w))} ft or higher</b><br>That is ${BACK}% of the water back.${d&&e!=null?`<br><b>Not before ${hhmm(e+WAIT)}</b><br>Bailed dry at ${esc(w.end)}, plus 2 hours. Sample within 24 hours.`:d?'<br><b>Bailed dry: wait at least 2 hours</b><br>Enter the purge end time to see when.':''}`)}
+  if(s!=null&&s2!=null&&s2-s>.005)x.push(`Water is ${fmt(s2-s)} ft lower than before purging.`);
   return `<h3>${esc(w.id||'Well')} as entered</h3>${picture(w,j)}${x.map(t=>`<div class="calc">${t}</div>`).join('')}${FF.checks(R)}`;
 }
 const methodBtns=(at,hs)=>`<div class="seg s2"><button type="button" ${at}="N" class="${hs?'':'on'}" aria-pressed="${!hs}">Purge and sample</button><button type="button" ${at}="Y" class="${hs?'on':''}" aria-pressed="${hs}">HydraSleeve<small>no purge</small></button></div>`;
@@ -183,7 +199,7 @@ async function makePDF(keys){
   catch(e){console.error(e);FF.msg('Could not make the PDF',/room for/.test(e.message)?esc(e.message)+' Remove some, or split them between two jobs.':'Open the form once with signal so it can store the blank forms, then try again.')}
 }
 function pdfMenu(){
-  const j=FF.cur(),so=setOnly(j),M=Object.entries(MAKE).filter(([k])=>k!=='coc'||!so),open=j.wells.filter(w=>!done(w,j)).map(w=>w.id||'new well'),h=(j.hands||[])[0]||{},nn=lastEvent(j)?[]:j.wells.filter(w=>w.status==='sampled'&&np(w,j)&&!w.newSleeve).map(w=>w.id),short=j.wells.filter(w=>typ(w)==='D'&&ran(w)!=null&&ran(w)<RUN).map(w=>w.id),dom=firstEvent(j)?j.wells.filter(w=>typ(w)==='D').map(w=>w.id):[],I=[dom.length&&`Reminder: KDHE needs a Domestic Well Contact Form with this report for ${dom.join(', ')}.`,short.length&&`Water ran less than ${RUN} minutes: ${short.join(', ')}.`,nn.length&&`New sleeve not marked: ${nn.join(', ')}.`,open.length&&`Not finished: ${open.join(', ')}.`,!j.staff&&'Field staff name is blank.',!j.sig&&'The field staff signature is missing.',!j.freq&&'KDHE summary: event frequency is not picked.',!so&&!h.rs&&'COC: not signed as relinquished yet.',...cocIssues(j).map(x=>'COC: '+x)].filter(Boolean);
+  const j=FF.cur(),so=setOnly(j),M=Object.entries(MAKE).filter(([k])=>k!=='coc'||!so),open=j.wells.filter(w=>!done(w,j)).map(w=>w.id||'new well'),h=(j.hands||[])[0]||{},nn=lastEvent(j)?[]:j.wells.filter(w=>w.status==='sampled'&&np(w,j)&&!w.newSleeve).map(w=>w.id),short=j.wells.filter(w=>typ(w)==='D'&&ran(w)!=null&&ran(w)<RUN).map(w=>w.id),lowW=j.wells.filter(w=>{const p=back(w,j);return p!=null&&!isBack(p)}).map(w=>w.id),soon=j.wells.filter(w=>early(w,j)).map(w=>w.id),dom=firstEvent(j)?j.wells.filter(w=>typ(w)==='D').map(w=>w.id):[],I=[dom.length&&`Reminder: KDHE needs a Domestic Well Contact Form with this report for ${dom.join(', ')}.`,lowW.length&&`Water less than ${BACK}% back before sampling: ${lowW.join(', ')}. Put the recharge rate in the notes and contact the KDHE project manager.`,soon.length&&`Bailed dry and sampled less than 2 hours later: ${soon.join(', ')}.`,short.length&&`Water ran less than ${RUN} minutes: ${short.join(', ')}.`,nn.length&&`New sleeve not marked: ${nn.join(', ')}.`,open.length&&`Not finished: ${open.join(', ')}.`,!j.staff&&'Field staff name is blank.',!j.sig&&'The field staff signature is missing.',!j.freq&&'KDHE summary: event frequency is not picked.',!so&&!h.rs&&'COC: not signed as relinquished yet.',...cocIssues(j).map(x=>'COC: '+x)].filter(Boolean);
   FF.msg('Make PDFs',`${I.length?`<div class="warn" style="margin:0 0 14px">${I.map(esc).join('<br>')}</div>`:''}<div style="display:grid;gap:10px">${M.map(([k,v])=>`<button type="button" class="btn" data-mk="${k}">${v[0]}</button>`).join('')}<button type="button" class="btn pri" data-mk="${M.map(m=>m[0]).join()}">${so?'Both':'All three'}</button></div>`,[['Close','']]);
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>makePDF(b.dataset.mk.split(',')));
 }

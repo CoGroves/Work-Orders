@@ -18,7 +18,8 @@ REF.start({
   ['Purging and sampling',[
     ['Well order','Work from least to most contaminated, based on past results.','3.3.2.6',13],
     ['Purge volume','Remove about 3 casing volumes before sampling.','3.3.2.6',13],
-    ['After purging','Gauge again. Water should be back as close as possible to static before you sample. Record both water levels.','3.3.2.6',13],
+    ['After purging','Gauge again. Water should be back as close as possible to static before you sample. Record both water levels. Larsen\'s target is at least 80% of the water back.','3.3.2.6',13],
+    ['Well bailed dry','Wait at least 2 hours after purging and sample within 24 hours, once the water is back (usually about 90%). This is from KDHE SOP BER-01, which the RFP says to follow.','3.3.2.8',13],
     ['HydraSleeve wells','The RFP lists no-purge samplers under costs but gives no separate field steps for them. Follow the work order, and ask the office if it isn\'t clear.','6.17',22],
     ['Gloves and decon','Wear disposable gloves and change them between wells. Decontaminate shared equipment, including the part of the tape that touched the well.','3.3.2.8',13],
     ['Timing','Collect all groundwater samples for a site within the same 24 hours.','3.3.2.9',13],
