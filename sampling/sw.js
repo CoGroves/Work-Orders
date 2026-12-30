@@ -1,6 +1,6 @@
 // Keeps the Groundwater Sampling Form working with no signal.
 // Bump VERSION whenever this form or anything in ../shared changes so iPads pick up the new copy.
-const PRE = 'gs-', VERSION = PRE + 'v2';
+const PRE = 'gs-', VERSION = PRE + 'v3';
 const FILES = ['./', './index.html', './app.js', './guide.js', './pdf.js', './pdf-lib.min.js', './pace.pdf', './kdhe.pdf', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png',
   '../shared/core.css', '../shared/core.js', '../shared/logo.png', '../shared/ref.js', '../shared/viewer/pdf.min.js', '../shared/viewer/pdf.worker.min.js'];
 // Reference PDFs. The form still installs if one of these is missing.

@@ -47,6 +47,7 @@ SP.form=async(j,X,photos)=>{
       const v=(t,c,o)=>D.box(p,t,xs[c],xs[c+1],y,y+h,{s:8.5,...o});v(w.id,0,{b:1});
       const span=(t,a,b)=>{p.drawRectangle({x:xs[a]+.5,y:612-y-h+.5,width:xs[b]-xs[a]-1,height:h-1,color:rgb(1,1,1)});D.box(p,t,xs[a],xs[b],y,y+h,{s:8.5})};
       if(w.status==='noaccess'){span('Not accessed: '+w.reason,1,10);v(w.lock,10);continue}
+      if(X.typ(w)){span(X.typTxt(w)+(X.typ(w)==='D'&&w.start?`. Water on ${w.start}.`:''),1,9);v(w.time?(when(j,w)!==j.date?fmtDate(when(j,w)).replace(/\/\d+$/,'')+' ':'')+w.time:'',9);if(w.newBailer)v('Y',13);continue}
       v(w.product,1);v(w.swl,2);v(w.td,3);
       if(X.gauged(w))span(w.status==='set'?'HydraSleeve set, not sampled':'Gauged only',4,10);
       else{if(X.np(w,j))span(X.ns(w,j)?'HydraSleeve, not purged. New sleeve set.':'HydraSleeve, not purged',4,9);else{v(fmt(X.calc(w)),4);v(w.actual,5);v(w.start,6);v(w.end,7);v(w.swl2,8)}v(w.time?(when(j,w)!==j.date?fmtDate(when(j,w)).replace(/\/\d+$/,'')+' ':'')+w.time:'',9)}
@@ -64,7 +65,7 @@ SP.form=async(j,X,photos)=>{
   if(N.length)for(const ws of FF.chunk(N,13)){
     const p=D.doc.addPage([792,612]);D.box(p,'GROUNDWATER SAMPLING FORM NOTES (CONTINUED)',L,R,22,44,{b:1,s:14});D.box(p,`${j.site}, ${j.address}    ${j.siteCode}    ${fmtDate(j.date)}`,L,R,46,60,{s:9.5});
     let y=68;nc.forEach((c,i)=>{D.rect(p,nx[i],y,nx[i+1],y+30,G);D.box(p,c[0],nx[i],nx[i+1],y,y+30,{b:1,s:7})});y+=30;const T=v=>v?'X':'';
-    for(const w of ws){[w.id,w.bolts||'',T(w.lid),T(w.gasket),T(w.jplug),T(w.newBailer),w.tap||'',w.earBroken||'',w.earStripped||'',T(w.padLoose),T(w.padBroken),T(w.ms),T(w.msd),T(w.dup),[X.lnapl(w),w.dup&&'Dup sample taken from this well',w.notes].filter(Boolean).join('. ')].forEach((t,i)=>{D.rect(p,nx[i],y,nx[i+1],y+28);D.box(p,String(t),nx[i],nx[i+1],y,y+28,{s:8,b:!i,a:i===14?'l':0})});y+=28}
+    for(const w of ws){[w.id,w.bolts||'',T(w.lid),T(w.gasket),T(w.jplug),T(w.newBailer),w.tap||'',w.earBroken||'',w.earStripped||'',T(w.padLoose),T(w.padBroken),T(w.ms),T(w.msd),T(w.dup),[X.typTxt(w),X.custTxt(w,j),X.lnapl(w),w.dup&&'Dup sample taken from this well',w.notes].filter(Boolean).join('. ')].forEach((t,i)=>{D.rect(p,nx[i],y,nx[i+1],y+28);D.box(p,String(t),nx[i],nx[i+1],y,y+28,{s:8,b:!i,a:i===14?'l':0})});y+=28}
     D.box(p,'FIELD STAFF SIGNATURE:',L,150,y+10,y+30,{a:'l',b:1,s:8.5});await D.sig(p,j.sig,152,400,y+6,y+32);D.line(p,150,y+34,400,y+34);D.foot(p);
   }
   if(photos.length)for(const c of FF.chunk(photos,4)){const p=D.doc.addPage([792,612]);D.box(p,`Photo log: ${j.site}${j.siteCode?' ('+j.siteCode+')':''}`,L,R,18,38,{b:1,s:13});
@@ -99,7 +100,7 @@ SP.coc=async(j,X)=>{
       l(j.cName,303,470,60.5);l(j.cPhone,303,470,71.5);l(j.cEmail,303,470,82.7);l(j.cCc,303,470,93.8);l(j.site,89.4,246,116.2);l(j.siteCode,89.4,246,147.5);l(j.invTo,303,470,116.2);l(j.invEmail,303,470,127.3);l(j.po,303,470,143);l(j.cState,350,470,170);
       l(j.labPM,658,730,170.5,{b:1});l(j.profile,658,730,227.5,{b:1,s:8.5});l(j.prelog,658,730,246.5,{b:1,s:8.5});
       A.forEach((a,i)=>D.up(p,a,V[i],V[i+1],161.5,276.3));
-      P[q].forEach((s,i)=>{const y=276.3+i*18.11,y1=y+18.11,c=(t,a,b,o)=>D.box(p,t,a,b,y,y1,{s:8,...o});c(s.id,35.2,199.2,{a:'l',pad:6,s:9});c(j.matrix,199.2,223.4);c(s.date&&fmtDate(s.date),328.9,375.2);c(s.time,375.2,408.6);c(s.nc,408.6,427.2);s.a.forEach(k=>c('X',V[k],V[k+1],{b:1,s:10}));c(s.note,648.8,741.2)});
+      P[q].forEach((s,i)=>{const y=276.3+i*18.11,y1=y+18.11,c=(t,a,b,o)=>D.box(p,t,a,b,y,y1,{s:8,...o});c(s.id,35.2,199.2,{a:'l',pad:6,s:9});c(s.mx||j.matrix,199.2,223.4);c(s.date&&fmtDate(s.date),328.9,375.2);c(s.time,375.2,408.6);c(s.nc,408.6,427.2);s.a.forEach(k=>c('X',V[k],V[k+1],{b:1,s:10}));c(s.note,648.8,741.2)});
       l(j.staff,345,470,458,{s:8.5});await D.sig(p,j.sig,335,468,472,496);D.box(p,j.remarks,474,754,466,476.5,{a:'l',s:7.5});
       const Y=[496.9,515.6,534.6,553.1,571.3];
       for(let i=0;i<Math.min(4,hands.length);i++){const h=hands[i],y=Y[i],y1=Y[i+1];if(i)l(h.rc,36,112,y+8.5,{s:7});await D.sig(p,h.rs,116,222,y+.5,y1-.5);D.box(p,dt(h.rt),248,328,y+4,y1,{s:8.5});l(h.cc,330,400,y+8.5,{s:7});await D.sig(p,h.cs,402,523,y+.5,y1-.5);D.box(p,dt(h.ct),549,630,y+4,y1,{s:8.5})}
