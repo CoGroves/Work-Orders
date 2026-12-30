@@ -26,11 +26,11 @@ const hasProduct=w=>num(w.product)!=null&&!typ(w);
 /* HydraSleeve wells are gauged and sampled but never purged. The event button sets every well; a well can differ (w.hs = Y or N). */
 const np=(w,j)=>typ(w)?false:w.hs?w.hs==='Y':!!j.noPurge;
 const dry=(w,j)=>{if(np(w,j)||typ(w))return'';if(w.dry)return w.dry;if(w.status!=='sampled')return'';const a=num(w.actual),c=calc(w);return a==null||c==null?'':(a+1e-9>=c?'N':'Y')};
-/* Recharge before sampling. 80% of the water column is Larsen's target; the RFP only says as close as possible to static.
-   The 2 to 24 hour window for a well purged dry is from KDHE SOP BER-01. */
-const BACK=80,WAIT=120;
+/* Recharge before sampling. Larsen's target is 90% of the water column; the RFP only says as close as possible to static.
+   A well bailed dry is not held to a recharge level, only to the 2 hour wait (KDHE SOP BER-01, 2 to 24 hours). */
+const BACK=90,WAIT=120;
 const backTo=w=>{const h=col(w);return h>0?Math.floor((num(w.swl)+h*(1-BACK/100))*100+1e-6)/100:null};
-const back=(w,j)=>{const h=col(w),b=np(w,j)||typ(w)||w.status!=='sampled'?null:num(w.swl2);return h>0&&b!=null?Math.min(100,Math.max(0,(num(w.td)-b)/h*100)):null};
+const back=(w,j)=>{const h=col(w),b=np(w,j)||typ(w)||w.status!=='sampled'||dry(w,j)==='Y'?null:num(w.swl2);return h>0&&b!=null?Math.min(100,Math.max(0,(num(w.td)-b)/h*100)):null};
 const isBack=p=>p+1e-6>=BACK;
 /* minutes from the end of purging to the sample. A sample time earlier than the purge end is read as the next day. */
 const waited=w=>{const e=mins(w.end),t=mins(w.time);return e==null||t==null?null:t<e?{m:t+1440-e,next:true}:{m:t-e}};
@@ -76,7 +76,8 @@ function checks(w,j){
     }else{add(w.time?true:null,'Sample time recorded');if(w.newSleeve||!lastEvent(j))add(w.newSleeve?true:null,'New sleeve set for the next event')}
     if(!np(w,j)){const s2=num(w.swl2),p=back(w,j),dy=dry(w,j)==='Y';
       if(s2!=null&&td!=null&&s2>td)add(false,'Water level before sampling is deeper than the well');
-      else add(p==null?null:isBack(p),p==null?`Water back to at least ${BACK}% before sampling`:`Water was ${Math.floor(p+1e-6)}% back before sampling`,p!=null&&!isBack(p)?'Wait longer if you can. If not, write the recharge rate in the notes and contact the KDHE project manager.':dy?'KDHE SOP: usually about 90% for a well bailed dry':'RFP: as close as possible to static')}
+      else if(dy)add(s2==null?null:true,s2==null?'Record the water level before sampling':'Water level before sampling recorded','No recharge level to meet on a well bailed dry');
+      else add(p==null?null:isBack(p),p==null?`Water back to at least ${BACK}% before sampling`:`Water was ${Math.floor(p+1e-6)}% back before sampling`,p!=null&&!isBack(p)?'Wait longer if you can. If not, write the recharge rate in the notes and contact the KDHE project manager.':'RFP: as close as possible to static')}
   }
   add(w.lockOk?true:(w.lock&&w.lockActual?lockKey(w.lockActual)===lockKey(w.lock):(w.lockActual?true:null)),w.lock&&w.lockActual&&!w.lockOk&&lockKey(w.lockActual)!==lockKey(w.lock)?`Lock on the well (${w.lockActual}) doesn't match the work order (${w.lock})`:'Old KDHE lock checked');
   const k=lockKey(w.newLock),dup=k&&j.wells.find(x=>x!==w&&lockKey(x.newLock)===k),same=k&&j.wells.find(x=>k===lockKey(lockShown(x)));
@@ -118,7 +119,7 @@ function side(w,j,R){
     x.push(c==null?`<span class="mute">Enter ${h==null?'water level and total depth':'the well diameter'} to see the purge volume.</span>`:`<b>Purge ${fmt(c)} gal</b><br>${fmt(h)} ft of water in a ${fmt(dia(w))}" well, 3 volumes, rounded up to the next ¼ gal.`);
   }else if(h!=null)x.push(`${fmt(h)} ft of water in the well.${np(w,j)&&w.status==='sampled'?' HydraSleeve: no purging needed.':''}`);
   const s=num(w.swl),s2=np(w,j)?null:num(w.swl2);if(!np(w,j)&&w.status==='sampled'&&s2==null&&backTo(w)!=null){const e=mins(w.end),d=dry(w,j)==='Y';
-    x.push(`<b>Sample when water is at ${fmt(backTo(w))} ft or higher</b><br>That is ${BACK}% of the water back.${d&&e!=null?`<br><b>Not before ${hhmm(e+WAIT)}</b><br>Bailed dry at ${esc(w.end)}, plus 2 hours. Sample within 24 hours.`:d?'<br><b>Bailed dry: wait at least 2 hours</b><br>Enter the purge end time to see when.':''}`)}
+    x.push(!d?`<b>Sample when water is at ${fmt(backTo(w))} ft or higher</b><br>That is ${BACK}% of the water back.`:e!=null?`<b>Sample at ${hhmm(e+WAIT)} or later</b><br>Bailed dry at ${esc(w.end)}, plus 2 hours. Sample within 24 hours.`:'<b>Bailed dry: wait at least 2 hours</b><br>Enter the purge end time to see when.')}
   if(s!=null&&s2!=null&&s2-s>.005)x.push(`Water is ${fmt(s2-s)} ft lower than before purging.`);
   return `<h3>${esc(w.id||'Well')} as entered</h3>${picture(w,j)}${x.map(t=>`<div class="calc">${t}</div>`).join('')}${FF.checks(R)}`;
 }
