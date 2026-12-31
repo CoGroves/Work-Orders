@@ -79,6 +79,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);outline:none;b
 .banner{border-radius:12px;padding:12px 14px;background:color-mix(in srgb,var(--accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);font-size:15px}
 </style>
 <main id="vJobs" class="wrap" hidden>
+  <div id="liveTop"></div>
   <div id="installTip" class="banner" hidden style="margin-bottom:16px">
     <b>Use it without signal:</b> tap the Share button in Safari, then <b>Add to Home Screen</b>. Open the form from that icon in the field.
   </div>
@@ -172,6 +173,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);outline:none;b
     <div class="mute small" id="progTxt" style="margin-top:6px"></div>
     <div class="small" id="bkNote" style="margin-top:4px"></div>
   </section>
+
+  <div id="liveCard"></div>
 
   <details class="card" id="siteNotesCard" hidden style="border-left:5px solid var(--brand)">
     <summary style="font-weight:700;font-size:17px;cursor:pointer">Site notes</summary>
@@ -321,5 +324,7 @@ dialog .df{padding:0 18px 18px;display:flex;gap:10px;justify-content:flex-end;fl
 <div id="printOut"></div>
 
 <script src="app.js"></script>
+<script src="shared/sp.js"></script>
+<script src="shared/live.js"></script>
 </body>
 </html>
