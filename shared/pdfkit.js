@@ -20,7 +20,7 @@ async function start(){
   D.rect=(p,x0,y0,x1,y1,c,t=.6)=>p.drawRectangle({x:x0,y:p.getHeight()-y1,width:x1-x0,height:y1-y0,borderWidth:t,borderColor:K,...(c?{color:c}:{})});
   D.oval=(p,x0,x1,y0,y1)=>p.drawEllipse({x:(x0+x1)/2,y:p.getHeight()-(y0+y1)/2,xScale:(x1-x0)/2,yScale:(y1-y0)/2,borderWidth:1,borderColor:K});
   D.page=async n=>{if(!tpl[n])tpl[n]=await PDFDocument.load(await get(n));const[q]=await doc.copyPages(tpl[n],[0]);return doc.addPage(q)};
-  D.logo=await doc.embedPng(await get('../shared/logo.png'));
+  D.logo=await doc.embedPng(await get(FF.logo||'../shared/logo.png'));
   D.foot=p=>{p.drawImage(D.logo,{x:29,y:20,width:110,height:39});D.box(p,'1311 E. 25th St., Suite B, Lawrence, Kansas 66046 | 785-841-8707',p.getWidth()-400,p.getWidth()-29,p.getHeight()-34,p.getHeight()-22,{a:'r',s:8})};
   D.out=async name=>new File([await doc.save()],name,{type:'application/pdf'});
   return D;
