@@ -1,8 +1,8 @@
-const SITE='Power Flows Test Site',$=s=>document.querySelector(s),now=()=>new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
+const SITE='0-Field Forms Test',$=s=>document.querySelector(s),now=()=>new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
 const day=(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)(new Date());
 const KEY='larsen-test-queue';let job=null,n=0,q=[];try{q=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(q))}catch(e){}};
-$('#app').innerHTML=`<h1>SharePoint save test</h1><p>This saves test files to <b>${SITE} &gt; Field Notes</b>. It doesn't touch a real job.</p>
+$('#app').innerHTML=`<h1>SharePoint save test</h1><p>This saves test files to <b>${SITE} &gt; Field Notes</b>. It makes that folder if it isn't there, and doesn't touch a real job.</p>
 <div class="step"><h2>1. Sign in</h2><div id="who"></div><button class="btn" id="in">Sign in</button><button class="btn alt" id="out">Sign out</button><div class="r" id="r1"></div></div>
 <div class="step"><h2>2. Save an entry</h2><small>Tap it twice. The second save should update the same file.</small><br><button class="btn" id="save">Save</button><div class="r" id="r2"></div></div>
 <div class="step"><h2>3. Send a photo</h2><button class="btn" id="cam">Take a photo</button><input type="file" id="pic" accept="image/*" capture="environment"><div class="r" id="r3"></div></div>
@@ -11,8 +11,8 @@ $('#app').innerHTML=`<h1>SharePoint save test</h1><p>This saves test files to <b
 const say=(i,t,c)=>{const e=$('#r'+i);e.textContent=t;e.className='r '+(c||'')};
 const why=e=>e.kind==='denied'?'SharePoint said no. This account or the app is not allowed in that folder yet. ('+e.message+')':e.message;
 function who(){const w=SP.who();$('#who').innerHTML='';if(w){const b=document.createElement('div');b.textContent='Signed in as '+(w.name||'')+' ('+(w.email||'')+')';$('#who').append(b)}$('#in').textContent=w?'Sign in again':'Sign in';$('#out').hidden=!w;['save','cam'].forEach(i=>$('#'+i).disabled=!w)}
-async function where(){if(job)return job;const s=(await SP.sites()).filter(x=>x.name.startsWith(SITE));if(!s.length)throw new Error('Signed in, but the test site folder was not found.');
-  const f=await SP.folder(s[0].id,'Field Notes'),d=await SP.folder(f.id,day+' Save Test');const p=await SP.folder(d.id,'Photos');return job={d,p}}
+async function where(){if(job)return job;const s=await SP.folder('01LPKKA5IBELNAQSC2ZFD34TEON633YDIY',SITE);
+  const f=await SP.folder(s.id,'Field Notes'),d=await SP.folder(f.id,day+' Save Test');const p=await SP.folder(d.id,'Photos');return job={d,p}}
 let going=false;
 async function flush(){if(going||!q.length||!SP.who())return;going=true;try{const j=await where();while(q.length){const x=q[q.length-1];await SP.put(j.d.id,'Save test.txt',new Blob([x],{type:'text/plain'}),'text/plain');q=q.slice(q.indexOf(x)+1);keep()}say(2,'Saved at '+now()+'. Look in SharePoint.','ok');if($('#r4').textContent)say(4,'Sent by itself at '+now()+'.','ok')}
   catch(e){if(e.kind==='offline'){say(2,'Kept on this iPad.','wait');say(4,'No signal. '+q.length+' save'+(q.length>1?'s':'')+' waiting on this iPad.','wait')}else say(2,why(e)+' Kept on this iPad.','bad');who()}finally{going=false}}
