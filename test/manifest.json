@@ -1,0 +1,11 @@
+{
+  "name": "SharePoint Save Test",
+  "short_name": "Save Test",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f6f0",
+  "theme_color": "#3C4B23",
+  "icons": [{ "src": "../sampling/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+}
