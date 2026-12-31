@@ -92,15 +92,25 @@ function options(j){const l=live(j);FF.msg('SharePoint options',`<div style="dis
   <label class="chk"><input type="checkbox" id="lvo" ${l.off?'checked':''}> Practice job: don't save it to SharePoint</label></div>
   <p class="small mute" style="margin:12px 0 0">${l.site?`Saves to <b>${esc(l.site.name)}</b> &gt; Field Notes.`:'Saves to the site\'s Field Notes folder.'} ${plural(Object.keys(l.ph||{}).length,'photo')} sent, ${unsent(j).length} waiting.</p>`,[['Done','pri']]);
   $('#lvh').onchange=e=>{try{localStorage.setItem(HOLD,e.target.checked?'1':'0')}catch(x){}paint()};$('#lvo').onchange=e=>{l.off=e.target.checked;FF.persist();paint()}}
+const signin=j=>{FF.persist();try{sessionStorage.setItem('larsen-back',j?j.id:'')}catch(x){}SP.signIn().catch(()=>FF.msg('No signal','Signing in needs signal. Everything still saves on this iPad.'))};
+/* Opening a job while signed out: say so, because the office sees nothing until someone signs in. Skipped with no signal
+   (signing in can't work then) and for practice jobs. Waits for any other message to be closed first. */
+let asked=0;
+async function remind(){const j=FF.cur(),n=++asked,still=()=>n===asked&&FF.cur()===j&&!$('#vJob').hidden;if(!j||live(j).off||navigator.onLine===false)return;
+  if(SP.who()&&!needSign){try{await SP.token()}catch(e){if(e.kind!=='signin')return;needSign=true;paint()}}
+  if(SP.who()&&!needSign)return;
+  const show=()=>{if(!still()||live(j).off||(SP.who()&&!needSign))return;if(document.querySelector('dialog[open]')){setTimeout(show,500);return}
+    FF.msg('You\'re not signed in',`<p style="margin:0">${needSign?'Your SharePoint sign-in ran out.':'This form isn\'t signed in to SharePoint.'} The office can't see this job until you sign in.</p><p class="mute" style="margin:10px 0 0">You can still fill it out. Everything saves on this iPad and goes up after you sign in.</p>`,[['Not now',''],['Sign in','pri',()=>signin(j)]])};
+  setTimeout(show,500)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-lv],[data-next]');if(!b)return;const j=FF.cur(),d=b.dataset.lv;
   if(b.dataset.next!=null){if(j&&changed(j)){const old=live(j).done||[];if(doneIds(j).some(i=>!old.includes(i)))setTimeout(()=>now(j),400)}return}
-  if(d==='in'){FF.persist();try{sessionStorage.setItem('larsen-back',j?j.id:'')}catch(x){}SP.signIn().catch(()=>FF.msg('No signal','Signing in needs signal. Everything still saves on this iPad.'))}
+  if(d==='in')signin(j);
   else if(d==='out')FF.msg('Sign out of SharePoint?','Jobs stay on this iPad, but new entries won\'t go to the office until someone signs in.',[['Cancel',''],['Sign out','danger',()=>{SP.signOut();paint()}]]);
   else if(d==='now')now(j);else if(d==='pick')pick(j);else if(d==='more')options(j);else if(d==='on'){live(j).off=false;FF.persist();now(j)}});
 FF.live={now,pdfs:async(j,F)=>{const l=live(j);if(l.off)return;for(const f of F){try{await FF.pput('pdf:'+j.id+':'+f.name,new Blob([await f.arrayBuffer()],{type:'application/pdf'}));l.pdf=[...new Set([...(l.pdf||[]),f.name])]}catch(e){}}FF.persist();now(j)}};
-FF.shown=()=>{shown='';paint()};
+FF.shown=v=>{shown='';paint();v==='job'?remind():asked++};
 const wake=()=>setTimeout(()=>{nextTry=0;tick()},1200);
 addEventListener('online',wake);addEventListener('pageshow',wake);document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});setInterval(tick,5000);
 (async()=>{paint();try{if(await SP.finish()){needSign=false;let id='';try{id=sessionStorage.getItem('larsen-back');sessionStorage.removeItem('larsen-back')}catch(e){}if(id&&FF.jobs()[id])FF.open(id)}}
-  catch(e){FF.msg('Sign-in didn\'t finish',esc(e.message)+' Everything is still saved on this iPad.')}shown='';paint();tick()})();
+  catch(e){FF.msg('Sign-in didn\'t finish',esc(e.message)+' Everything is still saved on this iPad.')}shown='';paint();tick();if(!$('#vJob').hidden)remind()})();
 })();
