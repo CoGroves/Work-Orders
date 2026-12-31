@@ -142,6 +142,7 @@ const MAKE={logs:['Drilling logs',async j=>DP.logs(j,X,await FF.photos())],wwc:[
 async function makePDF(keys){
   const j=FF.cur();FF.msg('Making the PDF…','This takes a few seconds.',[]);
   try{const F=[];for(const k of keys){const x=await MAKE[k][1](j);x.label=MAKE[k][0];F.push(x)}
+    FF.live&&FF.live.pdfs(j,F);
     if(F.length===1)FF.sendList('PDF is ready',F);else FF.sendList('PDFs are ready',F,{label:'Save both as one PDF',file:await DP.join(F,FF.base()+' Drilling.pdf')})}
   catch(e){console.error(e);FF.msg('Could not make the PDF','Open the form once with signal so it can store everything it needs, then try again.')}
 }
@@ -160,7 +161,7 @@ function excel(j){
     mk('Lithology',[9,10,10,60,18,10,16,12,16,12,10,60],['ID','From (ft)','To (ft)','Description','Soil type','Soil class','Color','Petroleum odor','Moisture','Drilling','Wet at (ft)','KOLAR order'],j.borings.flatMap(w=>w.layers.map(l=>[w.id,n(l.from),n(l.to),describe(l),l.type,(SOIL[l.type]||[])[1]||'',color(l),l.odor,l.moist,l.drill,n(l.wet),kolar(l)]))),
     mk('PID and lab samples',[9,10,10,10,22,16],['ID','From (ft)','To (ft)','PID (ppm)','Sample','Sample time'],j.borings.flatMap(w=>w.pid.map(p=>[w.id,n(p.from),n(p.to),n(p.ppm),(KIND.find(k=>k[0]===p.kind)||[])[1]||'',t(w,p.time)]))),
     mk('Completion',[9,14,10,10],['ID','Material','From (ft)','To (ft)'],j.borings.flatMap(w=>fills(w).map(x=>[w.id,x.n,x.a,x.b])))
-  ],`${FF.base()} Drilling Log.xlsx`);
+  ],`${FF.base(j)} Drilling Log.xlsx`);
 }
 const maxSoil=j=>{const m=String(j.maxSoil||'').match(/^\s*(\d+)/);return m?+m[1]:null};
 const plus30=s=>{const[Y,M,D]=s.split('-').map(Number),x=new Date(Y,M-1,D+30);return (x.getMonth()+1)+'/'+x.getDate()+'/'+x.getFullYear()};

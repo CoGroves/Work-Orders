@@ -26,9 +26,11 @@ async function dir(j){const l=live(j);if(l.dir)return l.dir;const s=await site(j
 const json=o=>new Blob([JSON.stringify(o)],{type:'application/json'});
 const copy=j=>{const c={...j};delete c.live;return c};
 const status=(j,l,left)=>({v:1,app:A.tag,form:A.title,id:j.id,site:j.site,siteCode:j.siteCode,address:j.address,date:j.date,staff:j.staff,due:j.due,event:j.event||'',one:A.one,many:A.many,done:doneIds(j).length,total:j[A.list].length,signed:!!j.sig,
-  items:j[A.list].map(w=>({id:FF.name(w),done:!!A.done(w,j),check:A.checks(w,j).some(c=>c.ok===false),sum:A.sum(w,j)})),notes:j.obs||'',photos:Object.keys(l.ph||{}).length,photosWaiting:left,folder:l.site.name,url:l.dir.url,by:(SP.who()||{}).email,started:j.created,updated:j.updated,sent:Date.now()});
+  items:j[A.list].map(w=>({id:FF.name(w),done:!!A.done(w,j),check:A.checks(w,j).some(c=>c.ok===false),sum:A.sum(w,j)})),notes:j.obs||'',photos:Object.keys(l.ph||{}).length,photosWaiting:left,folder:l.site.name,url:l.dir.url,dir:l.dir.id,by:(SP.who()||{}).email,started:j.created,updated:j.updated,sent:Date.now()});
 
 /* ---------- sending ---------- */
+/* Highest photo number already in the folder for each item, so a restored job never writes over earlier photos. */
+async function used(pd){const o={};let u=`/drives/${DRIVE}/items/${pd}/children?$select=name&$top=200`;while(u){const r=await SP.g('GET',u);(r.value||[]).forEach(x=>{const m=/^(.+?) (\d+)(?: [^\d]*)?\.jpg$/.exec(x.name);if(m)o[m[1]]=Math.max(o[m[1]]||0,+m[2])});u=r['@odata.nextLink']}return o}
 async function send(j){
   const l=live(j),stamp=j.updated,ids=doneIds(j);let busyFile='';
   step='Saving entries';paint();const d=await dir(j);
@@ -39,9 +41,9 @@ async function send(j){
   if(!busyFile){l.sent=stamp;l.done=ids}l.last=Date.now();FF.persist();
   for(const n of [...(l.pdf||[])]){const b=await FF.pget('pdf:'+j.id+':'+n).catch(()=>null);if(b)await SP.put(d.id,n,b,'application/pdf');l.pdf=l.pdf.filter(x=>x!==n);FF.persist();FF.pdel('pdf:'+j.id+':'+n)}
   const U=held()?[]:unsent(j);let k=0;
-  if(U.length){const pd=l.pics||(l.pics=(await SP.folder(d.id,'Photos')).id);l.ph=l.ph||{};l.pn=l.pn||{};
+  if(U.length){const pd=l.pics||(l.pics=(await SP.folder(d.id,'Photos')).id);l.ph=l.ph||{};if(!l.pn)l.pn=await used(pd);
     for(const{w,p}of U){step=`Sending photo ${++k} of ${U.length}`;paint();const b=await FF.pget(p.id).catch(()=>null);if(!b){l.ph[p.id]='missing';continue}
-      const n=FF.name(w),i=(l.pn[n]||0)+1,name=SP.clean(`${n} ${i}${p.kind?' '+p.kind:''}`)+'.jpg';await SP.put(pd,name,b,'image/jpeg');l.pn[n]=i;l.ph[p.id]=name;FF.persist()}
+      const n=SP.clean(FF.name(w)),i=(l.pn[n]||0)+1,name=SP.clean(`${n} ${i}${p.kind?' '+p.kind:''}`)+'.jpg';await SP.put(pd,name,b,'image/jpeg');l.pn[n]=i;l.ph[p.id]=name;FF.persist()}
     await tell()}
   if(busyFile)throw Object.assign(new Error('locked'),{kind:'locked'});
 }
