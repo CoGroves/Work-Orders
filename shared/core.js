@@ -40,10 +40,12 @@ const msg=FF.msg=(title,body,buttons=[['OK','pri']])=>{
 FF.start=A=>{
 let jobs={},cur=null,saveTimer=null,editing=null;
 FF.cur=()=>cur;FF.renderJob=()=>renderJob();
+Object.assign(FF,{A,jobs:()=>jobs,persist:()=>persist(),open:id=>openJob(id),hasEntries:j=>hasEntries(j),name:w=>nm(w),pget:id=>pget(id),pput:(id,b)=>pput(id,b),pdel:id=>pdel(id)});
 /* ---------- page ---------- */
 document.body.insertAdjacentHTML('afterbegin',`
 <header class="top"><button id="backBtn" hidden aria-label="All jobs">‹ Jobs</button><h1 id="title"></h1><span class="save" id="saveState" role="status"></span></header>
 <main id="vJobs" class="wrap" hidden>
+  <div id="liveTop"></div>
   <div id="installTip" class="banner" hidden style="margin-bottom:16px"><b>Use it without signal:</b> tap the Share button in Safari, then <b>Add to Home Screen</b>. Open the form from that icon in the field, and bring jobs in there with <b>Paste job link</b>.</div>
   <section class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Jobs on this iPad</h2><div class="row">
     <button class="btn sm" id="pasteLink">Paste job link</button>
@@ -56,6 +58,7 @@ document.body.insertAdjacentHTML('afterbegin',`
     <div id="jobTop" style="margin-top:14px"></div>
     <div class="prog"><i id="progBar"></i></div><div class="mute small" id="progTxt" style="margin-top:6px"></div><div class="small" id="bkNote" style="margin-top:4px"></div></section>
   <details class="card" id="siteNotesCard" hidden style="border-left:5px solid var(--brand)"><summary style="font-weight:700;font-size:17px;cursor:pointer">Site notes</summary><div id="siteNotesBody" style="white-space:pre-wrap;margin-top:10px;font-size:16px"></div><div class="small mute" style="margin-top:8px">From the office. Change them under <b>Edit job info</b>.</div></details>
+  <div id="liveCard"></div>
   <div id="context"></div>
   <div id="items"></div>
   <button class="btn" id="addItem" style="width:100%;margin-bottom:16px"></button>
@@ -101,7 +104,7 @@ const blankItem=(w)=>{const b=A.newItem(cur||A.newJob());return !(w.photos||[]).
 const hasEntries=j=>[j.staff,j.sig,j.obs,...A.enteredJob.map(k=>j[k])].some(filled)||j[A.list].some(w=>!blankItem(w));
 
 /* ---------- views ---------- */
-function show(v){$('#vJobs').hidden=v!=='jobs';$('#vJob').hidden=v!=='job';$('#backBtn').hidden=v!=='job';$('#title').textContent=v==='job'?(cur.site||'Untitled job'):A.title;window.scrollTo(0,0)}
+function show(v){$('#vJobs').hidden=v!=='jobs';$('#vJob').hidden=v!=='job';$('#backBtn').hidden=v!=='job';$('#title').textContent=v==='job'?(cur.site||'Untitled job'):A.title;window.scrollTo(0,0);FF.shown&&FF.shown(v)}
 function renderJobs(){
   const list=Object.values(jobs).sort((a,b)=>b.updated-a.updated);
   $('#jobList').innerHTML=list.length?list.map(j=>{const n=j[A.list].length,d=j[A.list].filter(w=>A.done(w,j)).length;
@@ -225,7 +228,7 @@ function photosUI(i){
   box.innerHTML=list.map((p,k)=>`<div class="ph"><button type="button" class="v" data-pview="${esc(p.id)}" aria-label="View photo ${k+1}"><img data-pimg="${esc(p.id)}" alt=""></button><button type="button" class="x" style="min-width:0" data-pdel="${esc(p.id)}" aria-label="Delete photo ${k+1}">×</button></div>`).join('');
   list.forEach(p=>purlOf(p.id).then(u=>{const im=box.querySelector(`[data-pimg="${CSS.escape(p.id)}"]`);if(im&&u)im.src=u}));
 }
-const base=FF.base=()=>((cur.date||today())+' '+(cur.site||'Job')).replace(/[^\w .-]+/g,'').trim();
+const base=FF.base=(j=cur)=>(((j&&j.date)||today())+' '+((j&&j.site)||'Job')).replace(/[^\w .-]+/g,'').trim();
 async function send(files,title){
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title});return true}}catch(e){if(e.name==='AbortError')return false}
   files.forEach((f,k)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)},k*400));return true;
