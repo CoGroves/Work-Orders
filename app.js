@@ -107,7 +107,7 @@ function show(view){
   $('#vJobs').hidden=view!=='jobs';$('#vJob').hidden=view!=='job';
   $('#backBtn').hidden=view!=='job';
   $('#title').textContent=view==='job'?(cur.site||'Untitled job'):'Well Abandonment';
-  window.scrollTo(0,0);
+  window.scrollTo(0,0);window.FF&&FF.shown&&FF.shown(view);
 }
 function renderJobs(){
   const list=Object.values(jobs).sort((a,b)=>b.updated-a.updated);
@@ -607,6 +607,15 @@ $('#pasteJob').addEventListener('click',async()=>{
 /* In Safari on an iPad/iPhone, say that jobs here are separate from the home-screen app */
 {const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches, apple=/iPad|iPhone/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
  const t=document.getElementById('safariTip'); if(t)t.hidden=standalone||!apple;}
+
+/* ---------- what ../shared/live.js needs to copy jobs to SharePoint ---------- */
+/* csv() and the file name read the open job, so point them at the job being sent. */
+const withJob=(j,fn)=>{const c=cur;cur=j;try{return fn()}finally{cur=c}};
+window.FF={esc,today,msg,persist,pget,pput,pdel,hasEntries,cur:()=>cur,jobs:()=>jobs,open:openJob,name:w=>w.id||'Well',
+  A:{tag:'well-abandonment',title:'Well Plugging',list:'wells',one:'well',many:'wells',done:wellDone,
+    checks:w=>[...regChecks(w),...wellIssues(w).map(t=>({ok:false,t}))],
+    sum:w=>[filled(w.td)?`TD ${w.td} ft`:w.tdPlan!=null&&`WO ${fmt(w.tdPlan)} ft`,filled(w.casing)&&`${w.casing} ft casing pulled`,filled(w.amount)&&w.amount,w.time&&fmtTime(w.time),(w.photos||[]).length&&`${w.photos.length} photo${w.photos.length>1?'s':''}`].filter(Boolean).join(' · '),
+    files:j=>withJob(j,()=>[new File(['\ufeff'+csv()],baseName()+'.csv',{type:'text/csv'})])}};
 
 load();
 {const r=fromLink(); if(r===false)renderJobs(); else if(r&&r.then)r.then(ok=>{if(!ok)renderJobs()});}
