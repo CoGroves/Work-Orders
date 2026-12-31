@@ -1,6 +1,6 @@
 /* Makes real PDF files on the iPad, offline. The Pace and KDHE pages are the office workbook's own forms
    (pace.pdf, kdhe.pdf, with nothing filled in); entries and signatures are drawn on top. */
-const SP={};
+const PDFS={};
 {
 const {num,fmt,fmtDate}=FF,{PDFDocument,StandardFonts,rgb,degrees}=PDFLib;
 const K=rgb(0,0,0),G=rgb(.859,.882,.753);
@@ -27,11 +27,11 @@ async function start(){
   return D;
 }
 /* one PDF holding all the forms, in order */
-SP.join=async(files,name)=>{const d=await PDFDocument.create();for(const f of files){const s=await PDFDocument.load(await f.arrayBuffer());(await d.copyPages(s,s.getPageIndices())).forEach(p=>d.addPage(p))}return new File([await d.save()],name,{type:'application/pdf'})};
+PDFS.join=async(files,name)=>{const d=await PDFDocument.create();for(const f of files){const s=await PDFDocument.load(await f.arrayBuffer());(await d.copyPages(s,s.getPageIndices())).forEach(p=>d.addPage(p))}return new File([await d.save()],name,{type:'application/pdf'})};
 const when=(j,w)=>w.date||j.date;
 
 /* ---------- groundwater sampling form, notes and photo log ---------- */
-SP.form=async(j,X,photos)=>{
+PDFS.form=async(j,X,photos)=>{
   const D=await start(),P=FF.chunk(j.wells,20),L=29,R=763;
   const W=[52,46,46,46,54,46,48,48,60,72,64,64,44,44],xs=[L];W.forEach(w=>xs.push(xs[xs.length-1]+w));
   for(let q=0;q<P.length;q++){
@@ -74,7 +74,7 @@ SP.form=async(j,X,photos)=>{
 };
 
 /* ---------- KDHE event summary ---------- */
-SP.kdhe=async(j,X)=>{
+PDFS.kdhe=async(j,X)=>{
   const D=await start(),V=[32.8,97.6,162.4,209.3,287.2,483.8,536.2],T=[197.9];for(let i=0;i<22;i++)T.push(215.5+i*20.864);
   const P=FF.chunk(j.wells,22),O={'Annual':[105,141],'Semi-Annual':[170,230],'Quarterly':[256,304],'Monthly':[346,388]};
   for(let q=0;q<P.length;q++){
@@ -89,7 +89,7 @@ SP.kdhe=async(j,X)=>{
 };
 
 /* ---------- chain of custody ---------- */
-SP.coc=async(j,X)=>{
+PDFS.coc=async(j,X)=>{
   const D=await start(),S=X.samples(j),A=X.analyses(j),hands=j.hands||[];
   const dt=s=>{if(!s)return'';const[a,b]=s.split('T');return fmtDate(a)+' '+b};
   /* more analyses or handoffs than the form has room for would be lost, so stop instead */

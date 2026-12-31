@@ -192,11 +192,11 @@ const other=(w,j)=>[reasonTxt(w),typTxt(w),setTxt(w),nsTxt(w,j),lnapl(w),dry(w,j
 const cnt=(j,s)=>j.wells.filter(w=>s==='gauged'?gauged(w):w.status===s).length;
 const custTxt=(w,j)=>w.status==='sampled'&&w.diam==='C'&&dia(w)>0&&!np(w,j)&&`${fmt(dia(w))}" well`;
 const X={np,typ,typTxt,custTxt,ns,gauged,calc,dry,lockOld,lnapl,other,samples,analyses,dates,dt:(d,t)=>t?fmtDate(d)+' '+t:'',hasNote:w=>w.diam==='C'&&w.status==='sampled'||repairs(w).length||w.notes||hasProduct(w)||w.ms||w.msd||w.dup};
-const MAKE={form:['Sampling form',async j=>SP.form(j,X,await FF.photos())],kdhe:['KDHE event summary',j=>SP.kdhe(j,X)],coc:['Chain of custody',j=>SP.coc(j,X)]};
+const MAKE={form:['Sampling form',async j=>PDFS.form(j,X,await FF.photos())],kdhe:['KDHE event summary',j=>PDFS.kdhe(j,X)],coc:['Chain of custody',j=>PDFS.coc(j,X)]};
 async function makePDF(keys){
   const j=FF.cur();FF.msg('Making the PDF…','This takes a few seconds.',[]);
-  try{const F=[];for(const k of keys)F.push(await MAKE[k][1](j));F.forEach((f,i)=>f.label=MAKE[keys[i]][0]);
-    if(F.length===1)FF.sendList('PDF is ready',F);else FF.sendList('PDFs are ready',F,{label:'Save all as one PDF',file:await SP.join(F,FF.base()+' MON.pdf')})}
+  try{const F=[];for(const k of keys)F.push(await MAKE[k][1](j));F.forEach((f,i)=>f.label=MAKE[keys[i]][0]);FF.live&&FF.live.pdfs(j,F);
+    if(F.length===1)FF.sendList('PDF is ready',F);else FF.sendList('PDFs are ready',F,{label:'Save all as one PDF',file:await PDFS.join(F,FF.base()+' MON.pdf')})}
   catch(e){console.error(e);FF.msg('Could not make the PDF',/room for/.test(e.message)?esc(e.message)+' Remove some, or split them between two jobs.':'Open the form once with signal so it can store the blank forms, then try again.')}
 }
 function pdfMenu(){
@@ -219,7 +219,7 @@ function excel(j){
   const K={2:{A:['Kansas Petroleum Storage Tank Release Trust Fund',1]},3:{A:['Monitoring / OM&M Event Summary Form',1]},4:{A:['Site Name:',6],B:[j.site],F:['Vendor:',6],G:['Larsen & Associates, Inc.']},5:{A:['KDHE ID:',6],B:[j.siteCode],F:['Sampling Tech:',6],H:[j.staff]},6:{A:['Date Sampled:',6],B:[S(j.date),3],F:['Event #:',6],G:[j.event]},8:{A:['Event Frequency: '+(j.freq||''),6]},10:{A:['WELL #',2],B:['SAMPLED (X)',2],C:['GAUGED (X)',2],D:['NOT ACCESSED (X)',2],F:['OTHER*',2],I:['BAILERS** (X)',2]}};
   j.wells.forEach((w,i)=>K[13+i]={A:[w.id,5],B:[w.status==='sampled'?'x':'',5],C:[gauged(w)?'x':'',5],D:[w.status==='noaccess'?'x':'',5],F:[other(w,j),0],I:[w.newBailer?'x':'',5]});
   const k=Math.max(35,14+j.wells.length);K[k]={A:['Total No.',6],B:[cnt(j,'sampled'),5],C:[cnt(j,'gauged'),5],D:[cnt(j,'noaccess'),5],I:[j.wells.filter(w=>w.newBailer).length,5]};
-  return FF.xlsx([{name:'GW Sampling Form',cols:[11,13,11,11,11,11,14,14,14,14,14,14,3,10,8,8,8,8,8,6,6,8,10,40],merges:['A1:O1','A8:A9','B8:D8','E8:F8','G8:H8','I8:J8','K8:L8'],rows:R},{name:'KDHE Invoice Form',orient:'portrait',cols:[14,13,13,16,3,16,14,20,14],merges:['A2:I2','A3:I3'],rows:K}],`${FF.base()} Sampling Form.xlsx`);
+  return FF.xlsx([{name:'GW Sampling Form',cols:[11,13,11,11,11,11,14,14,14,14,14,14,3,10,8,8,8,8,8,6,6,8,10,40],merges:['A1:O1','A8:A9','B8:D8','E8:F8','G8:H8','I8:J8','K8:L8'],rows:R},{name:'KDHE Invoice Form',orient:'portrait',cols:[14,13,13,16,3,16,14,20,14],merges:['A2:I2','A3:I3'],rows:K}],`${FF.base(j)} Sampling Form.xlsx`);
 }
 
 FF.start({
