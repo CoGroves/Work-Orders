@@ -26,7 +26,12 @@ function iv(a,b){a=num(a);b=num(b);if(a==null&&b==null)return'';if(b==null||a===
 function fmtDate(s){if(!s)return'';const[y,m,d]=s.split('-');return m+'.'+d+'.'+y.slice(2)}
 function fmtTime(t){if(!t)return'';let[h,m]=t.split(':').map(Number);const ap=h>=12?'PM':'AM';h=h%12||12;return h+':'+String(m).padStart(2,'0')+' '+ap}
 
-function newWell(w={}){return Object.assign({id:'',lock:'',surface:'',tdPlan:null,diam:'2',holeDiam:'',swl:'',td:'',casing:'',cover:'',coverFrom:'',coverTo:'',soilNone:false,soilFrom:'',soilTo:'',bentFrom:'',bentTo:'',grout:'Bentonite chips',amount:'',time:'',lockOk:false,lockActual:'',notes:''},w)}
+const CASING_MATS=['Schedule 40 PVC','Galvanized Steel','Stainless Steel','Wrought Iron','Thermal Plastic (PVC)','Rock/Brick','Concrete','Other'];
+const WELL_USES=['Environmental Remediation / Monitoring','Domestic','Irrigation','Feedlot','Industrial','PWS/Municipal','Recharge','Dewatering','Geothermal','Other'];
+const casingMat=w=>w.casingMat||CASING_MATS[0], wellUse=w=>w.wellUse||WELL_USES[0];
+const matText=w=>casingMat(w)==='Other'?('Other'+(w.casingOther?': '+w.casingOther:'')):casingMat(w);
+const useText=w=>wellUse(w)==='Other'?('Other'+(w.useOther?': '+w.useOther:'')):wellUse(w);
+function newWell(w={}){return Object.assign({id:'',lock:'',surface:'',tdPlan:null,diam:'2',casingMat:CASING_MATS[0],casingOther:'',wellUse:WELL_USES[0],useOther:'',holeDiam:'',swl:'',td:'',casing:'',cover:'',coverFrom:'',coverTo:'',soilNone:false,soilFrom:'',soilTo:'',bentFrom:'',bentTo:'',grout:'Bentonite chips',amount:'',time:'',lockOk:false,lockActual:'',notes:''},w)}
 function newJob(info={}){
   const j=Object.assign({id:uid(),site:'',address:'',siteCode:'',due:'',state:'KS',pm:'',footage:null,siteNotes:'',gmd2:false,chipDensity:70,date:today(),staff:'',wells:[],obs:'',equip:{jackhammer:false,generator:false,hand:false},eqOther:'',sig:'',created:Date.now(),updated:Date.now()},info);
   j.wells=(info.wells||[]).map(w=>newWell({id:w.id||w.well||'',lock:String(w.lock??''),surface:w.surface||'',tdPlan:num(w.td??w.tdPlan)}));
@@ -107,7 +112,7 @@ function show(view){
   $('#vJobs').hidden=view!=='jobs';$('#vJob').hidden=view!=='job';
   $('#backBtn').hidden=view!=='job';
   $('#title').textContent=view==='job'?(cur.site||'Untitled job'):'Well Abandonment';
-  window.scrollTo(0,0);window.FF&&FF.shown&&FF.shown(view);
+  window.scrollTo(0,0);
 }
 function renderJobs(){
   const list=Object.values(jobs).sort((a,b)=>b.updated-a.updated);
@@ -157,6 +162,12 @@ function wellHTML(w,i){
       <label class="f">Casing inside dia. (in)<input type="number" inputmode="decimal" step="any" data-k="diam" value="${esc(w.diam??'2')}"></label>
       <label class="f">Hole dia. above cut-off (in)<input type="number" inputmode="decimal" step="any" data-k="holeDiam" value="${esc(w.holeDiam??'')}" placeholder="= casing"></label>
     </div>
+    <div class="two sec">
+      <label class="f">Casing material<select data-k="casingMat">${CASING_MATS.map(o=>`<option${casingMat(w)===o?' selected':''}>${esc(o)}</option>`).join('')}</select>
+        <input type="text" data-k="casingOther" data-other="casingMat" value="${esc(w.casingOther??'')}" placeholder="Describe the casing material" autocomplete="off" style="margin-top:6px" ${casingMat(w)==='Other'?'':'hidden'}></label>
+      <label class="f">Water well use<select data-k="wellUse">${WELL_USES.map(o=>`<option${wellUse(w)===o?' selected':''}>${esc(o)}</option>`).join('')}</select>
+        <input type="text" data-k="useOther" data-other="wellUse" value="${esc(w.useOther??'')}" placeholder="Describe the well use" autocomplete="off" style="margin-top:6px" ${wellUse(w)==='Other'?'':'hidden'}></label>
+    </div>
     <div class="sec"><div class="lab">Surface cover type ${w.surface?`<span class="ref">WO: ${esc(w.surface)}</span>`:''}</div><div class="seg">${seg}</div></div>
     <div class="sec"><div class="lab">Surface cover interval, filled (ft)</div>
       <div class="iv"><input type="number" inputmode="decimal" step="any" data-k="coverFrom" value="${esc(w.coverFrom)}" placeholder="from"><span class="dash">to</span><input type="number" inputmode="decimal" step="any" data-k="coverTo" value="${esc(w.coverTo)}" placeholder="to"><span></span></div>
@@ -197,6 +208,7 @@ function refreshWell(i){
   const st=el.querySelector('[data-st]');
   st.textContent=done?(issues.length?'⚠ Check':'✓ Done'):'To do';
   st.style.color=done?(issues.length?'var(--warn)':'var(--ok)'):'var(--mute)';
+  el.querySelectorAll('[data-other]').forEach(x=>{x.hidden=(w[x.dataset.other]||'')!=='Other'});
   el.querySelector('[data-warn]').innerHTML=wellIssues(w).map(esc).join('<br>');
   el.querySelector('[data-diag]').innerHTML=diagramHTML(w,checks);
 }
@@ -523,6 +535,8 @@ function buildPrint(){
   <table class="pt"><colgroup><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:7%"><col style="width:10%"><col style="width:8%"><col style="width:8%"><col style="width:9%"><col style="width:7%"><col style="width:9%"><col></colgroup>
   <thead><tr><th>Well # (MW)</th><th>SWL</th><th>Well Total Depth</th><th>Total Casing Footage Pulled</th><th>Surface Cover Type (soil / gravel / concrete / asphalt)</th><th>Surface Cover Interval (Filled)</th><th>Interval Plugged with Soil</th><th>Interval Plugged with Bentonite</th><th>Time</th><th>KDHE Well Lock (old)</th><th>NOTES</th></tr></thead>
   <tbody>${rows.join('')}</tbody></table>
+  ${(()=>{const L=j.wells.map(w=>matText(w)+', '+useText(w));if(!L.length)return'';const same=L.every(x=>x===L[0]);
+    return `<div class="pmat"><b>Casing material, water well use:</b> ${same?(j.wells.length>1?'All wells: ':'')+esc(L[0]):j.wells.map((w,k)=>`<b>${esc(w.id)}</b> ${esc(L[k])}`).join('; ')}</div>`})()}
   <div class="pfoot"><div>Observations:</div><div class="line">${esc(j.obs)}</div>
   <div class="line">Equipment used: Jackhammer, generator, hand tools (eg: shovel, sledge). Other (specify): <b>${esc(eq)}</b></div>
   <div>Field Staff Signature: ${j.sig?`<img src="${j.sig}" alt="signature">`:'<span style="display:inline-block;width:260px;border-bottom:1px solid #000">&nbsp;</span>'}</div></div>
@@ -540,9 +554,9 @@ window.addEventListener('beforeprint',()=>{if(cur)buildPrint()});
 
 /* ---------- data file (CSV + JSON) ---------- */
 function csv(){
-  const h=['Site','Address','KDHE Site Code','Date','Field Staff','Well','SWL','Total Depth','WO Total Depth','Casing Pulled','Well Diameter (in)','Surface Cover','Cover Interval','Soil Interval','Bentonite Interval','Grout Material','Amount Used','Chips Estimate (lb)','Time','KDHE Lock (old)','Lock Matches WO','Notes','Photos'];
+  const h=['Site','Address','KDHE Site Code','Date','Field Staff','Well','SWL','Total Depth','WO Total Depth','Casing Pulled','Well Diameter (in)','Casing Material','Water Well Use','Surface Cover','Cover Interval','Soil Interval','Bentonite Interval','Grout Material','Amount Used','Chips Estimate (lb)','Time','KDHE Lock (old)','Lock Matches WO','Notes','Photos'];
   const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const rows=cur.wells.map(w=>[cur.site,cur.address,cur.siteCode,cur.date,cur.staff,w.id,w.swl,w.td,fmt(w.tdPlan),w.casing,w.diam??'2',w.cover,iv(w.coverFrom,w.coverTo),w.soilNone?'0':iv(w.soilFrom,w.soilTo),iv(w.bentFrom,w.bentTo),w.grout??'',w.amount??'',(()=>{const c=chipCalc(w);return c?c.lb.toFixed(0):''})(),w.time,(v=>/^0\d+$/.test(v)?`="${v}"`:v)(lockValue(w)),w.lockOk?'Y':'N',w.notes,(w.photos||[]).length]);
+  const rows=cur.wells.map(w=>[cur.site,cur.address,cur.siteCode,cur.date,cur.staff,w.id,w.swl,w.td,fmt(w.tdPlan),w.casing,w.diam??'2',matText(w),useText(w),w.cover,iv(w.coverFrom,w.coverTo),w.soilNone?'0':iv(w.soilFrom,w.soilTo),iv(w.bentFrom,w.bentTo),w.grout??'',w.amount??'',(()=>{const c=chipCalc(w);return c?c.lb.toFixed(0):''})(),w.time,(v=>/^0\d+$/.test(v)?`="${v}"`:v)(lockValue(w)),w.lockOk?'Y':'N',w.notes,(w.photos||[]).length]);
   return [h,...rows].map(r=>r.map(q).join(',')).join('\r\n');
 }
 function baseName(){return ((cur.date||today())+' '+(cur.site||'Job')+' Well Plug').replace(/[^\w .-]+/g,'').trim()}
@@ -607,15 +621,6 @@ $('#pasteJob').addEventListener('click',async()=>{
 /* In Safari on an iPad/iPhone, say that jobs here are separate from the home-screen app */
 {const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches, apple=/iPad|iPhone/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
  const t=document.getElementById('safariTip'); if(t)t.hidden=standalone||!apple;}
-
-/* ---------- what ../shared/live.js needs to copy jobs to SharePoint ---------- */
-/* csv() and the file name read the open job, so point them at the job being sent. */
-const withJob=(j,fn)=>{const c=cur;cur=j;try{return fn()}finally{cur=c}};
-window.FF={esc,today,msg,persist,pget,pput,pdel,hasEntries,cur:()=>cur,jobs:()=>jobs,open:openJob,name:w=>w.id||'Well',
-  A:{tag:'well-abandonment',title:'Well Plugging',list:'wells',one:'well',many:'wells',done:wellDone,
-    checks:w=>[...regChecks(w),...wellIssues(w).map(t=>({ok:false,t}))],
-    sum:w=>[filled(w.td)?`TD ${w.td} ft`:w.tdPlan!=null&&`WO ${fmt(w.tdPlan)} ft`,filled(w.casing)&&`${w.casing} ft casing pulled`,filled(w.amount)&&w.amount,w.time&&fmtTime(w.time),(w.photos||[]).length&&`${w.photos.length} photo${w.photos.length>1?'s':''}`].filter(Boolean).join(' · '),
-    files:j=>withJob(j,()=>[new File(['\ufeff'+csv()],baseName()+'.csv',{type:'text/csv'})])}};
 
 load();
 {const r=fromLink(); if(r===false)renderJobs(); else if(r&&r.then)r.then(ok=>{if(!ok)renderJobs()});}
