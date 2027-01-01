@@ -66,12 +66,13 @@ function checks(w){
   }
   if(F.length&&td!=null){const s=stack(F,td),deep=s.p>td+.05;add(!s.g.length&&!s.o.length&&!deep,s.g.length?`Nothing entered for ${list(s.g)}`:s.o.length?`Fill overlaps at ${list(s.o)}`:deep?`Fill goes to ${fmt(s.p)} ft, total depth is ${fmt(td)} ft`:'Filled from bottom to surface, no gaps')}else add(null,isMW(w)?'Annulus filled from bottom to surface':'Boring plugged from bottom to surface');
   if(!isMW(w)){const x=F.filter(x=>['soil','sand','gravel'].includes(x.k)&&x.b>3.05);if(F.length)add(!x.length,x.length?`${x.map(y=>y.n).join(' and ')} used below 3 ft. KDHE wants grout or bentonite there`:'Grout or bentonite below 3 ft','LSA RFP 3.3.6.1 and K.A.R. 28-30-7(d)')}
-  if(isMW(w)){const p=FF.shotOf(w,FIN),g=p&&p.gps;add(!p?null:!!g&&g.acc<=100,!p?'Photo of the finished well, with GPS':!g?'The finished well photo has no GPS location. Retake it.':g.acc>100?`The photo's GPS is only good to about ${g.acc} ft. Retake it in the open.`:`Finished well photo, GPS within about ${g.acc} ft`)}
+  if(isMW(w)){const p=FF.shotOf(w,FIN),g=p&&p.gps;add(!p?null:!!g&&g.acc<=100,!p?'Photo of the well and pad, with GPS':!g?'The well and pad photo has no GPS location. Retake it.':g.acc>100?`The photo's GPS is only good to about ${g.acc} ft. Retake it in the open.`:`Well and pad photo, GPS within about ${g.acc} ft`);const q=!!FF.shotOf(w,LID);add(q||null,q?'Lid-off photo taken':'Photo with the lid off, showing the tag and J-plug','KRBCA Report Format, Section 5.0')}
   const plan=num(w.tdPlan);if(plan!=null&&td!=null&&Math.abs(plan-td)>1)add(false,`Total depth is ${fmt(td)} ft, work order says ${fmt(plan)} ft. Note why.`);
   return R;
 }
-/* One photo of every finished monitoring well, with the GPS location stamped on it */
-const FIN='Finished well',noPic=(w,j)=>isMW(w)&&FF.shotDue(w,j)&&!FF.shotOf(w,FIN);
+/* Two photos of every finished monitoring well: the pad from farther back with GPS stamped on it, and a close-up with the lid off */
+const FIN='Finished well',LID='Lid off with tag and J-plug',PICS=[[FIN,'well and pad'],[LID,'lid off']];
+const lacks=w=>PICS.filter(([k])=>!FF.shotOf(w,k)).map(x=>x[1]),noPic=(w,j)=>isMW(w)&&FF.shotDue(w,j)&&lacks(w).length>0;
 const done=(w,j)=>{const td=num(w.td),L=lays(w);return !noPic(w,j)&&!!(w.id&&w.start&&w.end&&td!=null&&L.length&&stack(L,td).p>=td-.05&&fills(w).length&&(!isMW(w)||(screenBot(w)!=null&&w.cdiam)))};
 
 /* ---------- material estimate: borehole volume minus casing, by interval ---------- */
@@ -136,7 +137,7 @@ function card(w,j){
   ${mw?`<details class="more sec"${['swl','csrc','cdist','cdir','stick'].some(k=>filled(w[k]))?' open':''}><summary>For the WWC-5</summary><div class="two" style="margin-top:8px">${f('Static water level (ft)','swl',w.swl)}${f('Date measured','swlDate',w.swlDate,{t:'date'})}${f('Casing above ground (in), 0 = flush','stick',w.stick)}${f('Distance to contamination source (ft)','cdist',w.cdist)}${sel('cdir','Direction from the well',['N','NE','E','SE','S','SW','W','NW'],w.cdir)}</div></details>
   <div class="sec"><label class="f">KDHE lock / well tag<input type="text" inputmode="numeric" data-k="lock" value="${esc(w.lock)}" autocomplete="off"></label></div>`:''}
   <div class="sec">${f('Notes','notes',w.notes,{t:'text',ph:'Refusal, offsets, utilities…'})}</div>
-  <div class="sec">${mw?`<div class="lab">Photo, after the well is finished</div><div class="shots" style="max-width:420px">${FF.shot('Finished well','Stand at the well. The GPS location is stamped on the photo.',FIN,{geo:1})}</div>`:`<div class="lab">Photos <span class="mute" style="font-weight:500">optional</span></div><div class="row">${['Core or cuttings','Boring plugged'].map(k=>cam(k,k)).join('')}</div>`}</div>`;
+  <div class="sec">${mw?`<div class="lab">Photos, after the well is finished</div><div class="shots">${FF.shot('1. Well and pad','Step back far enough to show the whole pad. The GPS location is stamped on the photo.',FIN,{geo:1})}${FF.shot('2. Lid off','Close-up showing the well tag and the waterproof J-plug.',LID)}</div>`:`<div class="lab">Photos <span class="mute" style="font-weight:500">optional</span></div><div class="row">${['Core or cuttings','Boring plugged'].map(k=>cam(k,k)).join('')}</div>`}</div>`;
 }
 
 const used=j=>{const a=j.borings.filter(w=>w.start||filled(w.td)||w.layers.length||w.pid.length);return a.length?a:j.borings};
@@ -154,7 +155,7 @@ async function makePDF(keys){
 }
 function pdfMenu(){
   const j=FF.cur(),open=j.borings.filter(w=>!done(w,j)).map(w=>w.id||'new boring'),bad=j.borings.filter(w=>checks(w).some(c=>c.ok===false)).map(w=>w.id||'new boring'),mw=j.borings.some(isMW),M=Object.entries(MAKE).filter(([k])=>k!=='wwc'||mw);
-  const I=[j.borings.some(w=>noPic(w,j))&&`Finished well photo missing: ${j.borings.filter(w=>noPic(w,j)).map(w=>w.id||'new boring').join(', ')}.`,open.length&&`Not finished: ${open.join(', ')}.`,bad.length&&`Something to check on: ${bad.join(', ')}. Look for the ! next to the picture.`,!j.staff&&'Geologist is blank.',!j.sig&&'The geologist signature is missing.'].filter(Boolean);
+  const I=[j.borings.some(w=>noPic(w,j))&&`Photos missing: ${j.borings.filter(w=>noPic(w,j)).map(w=>`${w.id||'new boring'} (${lacks(w).join(' and ')})`).join(', ')}.`,open.length&&`Not finished: ${open.join(', ')}.`,bad.length&&`Something to check on: ${bad.join(', ')}. Look for the ! next to the picture.`,!j.staff&&'Geologist is blank.',!j.sig&&'The geologist signature is missing.'].filter(Boolean);
   FF.msg('Make PDFs',`${I.length?`<div class="warn" style="margin:0 0 14px">${I.map(esc).join('<br>')}</div>`:''}<div style="display:grid;gap:10px">${M.map(([k,v])=>`<button type="button" class="btn" data-mk="${k}">${v[0]}</button>`).join('')}${M.length>1?'<button type="button" class="btn pri" data-mk="logs,wwc">Both</button>':''}</div>`,[['Close','']]);
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>makePDF(b.dataset.mk.split(',')));
 }

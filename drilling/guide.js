@@ -77,7 +77,7 @@ REF.start({
     ['Potholing','If the hole was potholed on a different day than the well went in, write down that date.','4.4.4, Section 4.0',32,L],
     ['Field notes','Sign each page as you go. Write the time each boring was started, completed, developed, purged, sampled and measured.','Appendix 4',34,L],
     ['Photos, LSA','One of each new well, two of the whole facility from different directions, two of the tank basin or source area, and one of soil spread on site.','4.4.4, Section 5.0',32,L],
-    ['Photos, KRBCA','Two different wells, one of them with the iron cap off so the waterproof cap and numbered lock show. Two of the facility, two of the source area and two of soil spread on site.','Section 5.0',13,K],
+    ['Photos, KRBCA','Two different wells, one of them with the iron cap off so the waterproof cap and numbered lock show. Two of the facility, two of the source area and two of soil spread on site. The app asks for a pad photo and a lid-off photo of every well, which covers the well photos.','Section 5.0',13,K],
     ['Water levels, KRBCA','Measure all of them under static conditions within the same 24 hours.','Table 2.3',6,K]]],
   ['Before the job',[
     ['Access','Written permission is needed for every property and easement before equipment arrives.','3.3.8.1',18,L],

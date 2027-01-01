@@ -137,10 +137,10 @@ The panel beside each log checks some of these rules for you: hole size for the 
 6. Enter what filled the hole, from ground surface down: concrete, grout, bentonite, sand and so on. Add the bags used.
 7. Tap **Use this iPad’s location**, or type survey coordinates.
 8. For a monitoring well, open **For the WWC-5** and enter the static water level and the rest, then the lock or tag number.
-9. For a monitoring well, stand at the finished well and take the one photo. The app stamps the GPS location on it, so allow location if the iPad asks. Then tap **Now** for the end time, and tap **Done, next boring**.
+9. For a monitoring well, take both photos once it is finished. First, step back to show the well and the whole pad. The app stamps the GPS location on this one, so allow location if the iPad asks. Second, take a close-up with the lid off, showing the well tag and the waterproof J-plug. Then tap **Now** for the end time, and tap **Done, next boring**.
 10. After the last one, fill in **For the WWC-5s, all wells** and sign as geologist. The PDFs then make themselves. Tap **Make PDFs** to see the warnings.
 
-A boring shows **Done** when it has start and end times, total depth, layers described all the way down, and at least one fill interval. A monitoring well also needs riser, screen, casing diameter and the finished well photo.
+A boring shows **Done** when it has start and end times, total depth, layers described all the way down, and at least one fill interval. A monitoring well also needs riser, screen, casing diameter and both photos.
 
 **Soil sampling:** in each 5 ft interval, send the 2 ft with the highest PID reading to the lab, until saturation. Take the last sample just above the capillary fringe or at the bottom of the hole. Below 25 ft, take a PID reading every 5 ft until saturation. These rules are also in the app under **Soil sampling rules**.
 
