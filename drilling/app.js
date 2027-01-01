@@ -65,10 +65,13 @@ function checks(w){
     add(!sand||!bent?null:Math.abs(bent.b-sand.a)<=.05,!sand||!bent?'Bentonite seal sits on the sand':Math.abs(bent.b-sand.a)<=.05?`Bentonite seal ${fmt(bent.b-bent.a)} ft thick on top of the sand`:`Bentonite ends at ${fmt(bent.b)} ft, sand starts at ${fmt(sand.a)} ft`);
   }
   if(F.length&&td!=null){const s=stack(F,td),deep=s.p>td+.05;add(!s.g.length&&!s.o.length&&!deep,s.g.length?`Nothing entered for ${list(s.g)}`:s.o.length?`Fill overlaps at ${list(s.o)}`:deep?`Fill goes to ${fmt(s.p)} ft, total depth is ${fmt(td)} ft`:'Filled from bottom to surface, no gaps')}else add(null,isMW(w)?'Annulus filled from bottom to surface':'Boring plugged from bottom to surface');
+  if(isMW(w)){const p=FF.shotOf(w,FIN),g=p&&p.gps;add(!p?null:!!g&&g.acc<=100,!p?'Photo of the finished well, with GPS':!g?'The finished well photo has no GPS location. Retake it.':g.acc>100?`The photo's GPS is only good to about ${g.acc} ft. Retake it in the open.`:`Finished well photo, GPS within about ${g.acc} ft`)}
   const plan=num(w.tdPlan);if(plan!=null&&td!=null&&Math.abs(plan-td)>1)add(false,`Total depth is ${fmt(td)} ft, work order says ${fmt(plan)} ft. Note why.`);
   return R;
 }
-const done=w=>{const td=num(w.td),L=lays(w);return !!(w.id&&w.start&&w.end&&td!=null&&L.length&&stack(L,td).p>=td-.05&&fills(w).length&&(!isMW(w)||(screenBot(w)!=null&&w.cdiam)))};
+/* One photo of every finished monitoring well, with the GPS location stamped on it */
+const FIN='Finished well',noPic=(w,j)=>isMW(w)&&FF.shotDue(w,j)&&!FF.shotOf(w,FIN);
+const done=(w,j)=>{const td=num(w.td),L=lays(w);return !noPic(w,j)&&!!(w.id&&w.start&&w.end&&td!=null&&L.length&&stack(L,td).p>=td-.05&&fills(w).length&&(!isMW(w)||(screenBot(w)!=null&&w.cdiam)))};
 
 /* ---------- material estimate: borehole volume minus casing, by interval ---------- */
 function bags(w,k){const x=fills(w).find(i=>i.k===k),D=isMW(w)?hole(w):num(w.dia);if(!x||!D||(isMW(w)&&D<=(OD[w.cdiam]||0)))return null;const d=isMW(w)?OD[w.cdiam]||num(w.cdiam)||0:0,sb=isMW(w)?screenBot(w)??Infinity:0;const A=v=>Math.PI/4*(v/12)**2,len=x.b-x.a,cas=Math.max(0,Math.min(x.b,sb)-x.a),v=A(D)*len-A(d)*cas;return v*(k==='sand'?100:70)/50}
@@ -132,7 +135,7 @@ function card(w,j){
   ${mw?`<details class="more sec"${['swl','csrc','cdist','cdir','stick'].some(k=>filled(w[k]))?' open':''}><summary>For the WWC-5</summary><div class="two" style="margin-top:8px">${f('Static water level (ft)','swl',w.swl)}${f('Date measured','swlDate',w.swlDate,{t:'date'})}${f('Casing above ground (in), 0 = flush','stick',w.stick)}${f('Distance to contamination source (ft)','cdist',w.cdist)}${sel('cdir','Direction from the well',['N','NE','E','SE','S','SW','W','NW'],w.cdir)}</div></details>
   <div class="sec"><label class="f">KDHE lock / well tag<input type="text" inputmode="numeric" data-k="lock" value="${esc(w.lock)}" autocomplete="off"></label></div>`:''}
   <div class="sec">${f('Notes','notes',w.notes,{t:'text',ph:'Refusal, offsets, utilities…'})}</div>
-  <div class="sec"><div class="lab">Photos</div><div class="row">${(mw?['Finished well','Open well, lock tag and J-plug','Core or cuttings']:['Core or cuttings','Boring plugged']).map(k=>cam(k,k)).join('')}</div></div>`;
+  <div class="sec">${mw?`<div class="lab">Photo, after the well is finished</div><div class="shots" style="max-width:420px">${FF.shot('Finished well','Stand at the well. The GPS location is stamped on the photo.',FIN,{geo:1})}</div>`:`<div class="lab">Photos <span class="mute" style="font-weight:500">optional</span></div><div class="row">${['Core or cuttings','Boring plugged'].map(k=>cam(k,k)).join('')}</div>`}</div>`;
 }
 
 const used=j=>{const a=j.borings.filter(w=>w.start||filled(w.td)||w.layers.length||w.pid.length);return a.length?a:j.borings};
@@ -149,8 +152,8 @@ async function makePDF(keys){
   catch(e){console.error(e);FF.msg('Could not make the PDF','Open the form once with signal so it can store everything it needs, then try again.')}
 }
 function pdfMenu(){
-  const j=FF.cur(),open=j.borings.filter(w=>!done(w)).map(w=>w.id||'new boring'),bad=j.borings.filter(w=>checks(w).some(c=>c.ok===false)).map(w=>w.id||'new boring'),mw=j.borings.some(isMW),M=Object.entries(MAKE).filter(([k])=>k!=='wwc'||mw);
-  const I=[open.length&&`Not finished: ${open.join(', ')}.`,bad.length&&`Something to check on: ${bad.join(', ')}. Look for the ! next to the picture.`,!j.staff&&'Geologist is blank.',!j.sig&&'The geologist signature is missing.'].filter(Boolean);
+  const j=FF.cur(),open=j.borings.filter(w=>!done(w,j)).map(w=>w.id||'new boring'),bad=j.borings.filter(w=>checks(w).some(c=>c.ok===false)).map(w=>w.id||'new boring'),mw=j.borings.some(isMW),M=Object.entries(MAKE).filter(([k])=>k!=='wwc'||mw);
+  const I=[j.borings.some(w=>noPic(w,j))&&`Finished well photo missing: ${j.borings.filter(w=>noPic(w,j)).map(w=>w.id||'new boring').join(', ')}.`,open.length&&`Not finished: ${open.join(', ')}.`,bad.length&&`Something to check on: ${bad.join(', ')}. Look for the ! next to the picture.`,!j.staff&&'Geologist is blank.',!j.sig&&'The geologist signature is missing.'].filter(Boolean);
   FF.msg('Make PDFs',`${I.length?`<div class="warn" style="margin:0 0 14px">${I.map(esc).join('<br>')}</div>`:''}<div style="display:grid;gap:10px">${M.map(([k,v])=>`<button type="button" class="btn" data-mk="${k}">${v[0]}</button>`).join('')}${M.length>1?'<button type="button" class="btn pri" data-mk="logs,wwc">Both</button>':''}</div>`,[['Close','']]);
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>makePDF(b.dataset.mk.split(',')));
 }
@@ -186,6 +189,8 @@ FF.start({
   card,checks,done,side,
   sum:w=>[w.layers.length&&w.layers.length+' layer'+(w.layers.length>1?'s':''),labs(w).length&&labs(w).length+' lab sample'+(labs(w).length>1?'s':''),filled(w.td)&&'TD '+w.td+' ft',(w.photos||[]).length&&w.photos.length+' photo'+(w.photos.length>1?'s':'')].filter(Boolean).join(' · ')||[isMW(w)?'Monitoring well':'Soil boring',filled(w.tdPlan)&&`WO ${w.tdPlan} ft`].filter(Boolean).join(' · '),
   after(w,j,el){el.querySelectorAll('[data-desc]').forEach(x=>x.textContent=describe(w.layers[+x.dataset.desc]||{})||'Pick a soil type above');const x=el.querySelector('[data-rig]');if(x)x.textContent='Rig and tools'+([w.rig,w.stem,w.dia&&w.dia+' in',w.ss&&'SS',w.st&&'ST',w.cont&&'CONT'].filter(Boolean).length?': '+[w.rig,w.stem,w.dia&&w.dia+' in',w.ss&&'SS',w.st&&'ST',w.cont&&'CONT'].filter(Boolean).join(', '):'')},
+  /* the photo's location goes on the log too, unless coordinates were already entered */
+  onPhoto(w,p){if(p.gps&&!filled(w.lat)&&!filled(w.lon)){w.lat=p.gps.lat;w.lon=p.gps.lon}},
   onNow(w,j,put){if(!w.date&&FF.today()!==j.date){w.date=FF.today();put('date',w.date)}},
   act(b,w,j,put,i){
     const d=b.dataset;
