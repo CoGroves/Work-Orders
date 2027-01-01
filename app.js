@@ -189,7 +189,7 @@ function wellHTML(w,i){
       <input type="text" inputmode="numeric" data-k="lockActual" value="${esc(w.lockActual)}" placeholder="${w.lock?'Different number? Type it here':'Lock number'}" style="margin-top:8px" ${w.lockOk?'disabled':''} autocomplete="off"></div>
     <div class="sec"><label class="f">Notes<input type="text" data-k="notes" value="${esc(w.notes)}" autocomplete="off"></label></div>
     <div class="sec"><div class="lab">Photo after plugging <span class="need" data-pneed></span></div>
-      <label class="btn camBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo<input type="file" accept="image/*" capture="environment" data-photo hidden></label>
+      <label class="btn camBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-plabel>Take photo</span><input type="file" accept="image/*" capture="environment" data-photo hidden></label>
       <div class="ph-row" data-photos></div></div>
     <div class="warn" data-warn></div>
     <div class="row" style="justify-content:space-between;margin-top:14px">
@@ -205,7 +205,7 @@ function refreshWell(i){
   el.classList.toggle('complete',done);
   el.querySelector('.wh .id').textContent=w.id||'New';
   const np=(w.photos||[]).length;const bits=[w.swl!==''&&('SWL '+w.swl),w.td!==''&&('TD '+w.td),w.time&&fmtTime(w.time),np&&(np+' photo'+(np>1?'s':''))].filter(Boolean);
-  const pn=el.querySelector('[data-pneed]');if(pn)pn.textContent=np?'':'Required';
+  const pn=el.querySelector('[data-pneed]');if(pn)pn.textContent=np?'':'Required';const pl=el.querySelector('[data-plabel]');if(pl)pl.textContent=np?'Retake photo':'Take photo';
   el.querySelector('[data-sum]').textContent=bits.join(' · ')||(w.tdPlan!=null?`WO depth ${fmt(w.tdPlan)} ft · lock ${w.lock}`:'');
   const st=el.querySelector('[data-st]');
   st.textContent=done?(issues.length?'⚠ Check':'✓ Done'):'To do';
@@ -470,7 +470,9 @@ W.addEventListener('change',async e=>{
   const t=e.target;if(!t.matches('[data-photo]'))return;
   const card=t.closest('.well'),i=+card.dataset.i,w=cur.wells[i],files=[...t.files];t.value='';
   for(const f of files){
-    try{const blob=await stampPhoto(f,w);if(!blob)throw 0;const id=uid();await pput(id,blob);(w.photos=w.photos||[]).push({id,taken:Date.now()})}
+    try{const blob=await stampPhoto(f,w);if(!blob)throw 0;const id=uid(),p={id,taken:Date.now()};await pput(id,blob);
+      /* One photo per well: a new one replaces the last. was = what it replaces, so the same SharePoint file is written over. */
+      const old=(w.photos||[]).slice(-1)[0];if(old)p.was=[old.id,...(old.was||[])];w.photos=[...(w.photos||[]).slice(0,-1),p];if(old)pdel(old.id)}
     catch(err){msg('Photo not saved','The photo could not be saved on this iPad. Free up some storage and try again.')}
   }
   touch();persist();renderPhotos(i);refreshWell(i);refreshTotals();

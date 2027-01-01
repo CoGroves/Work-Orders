@@ -1,6 +1,6 @@
 // Keeps the Well Abandonment form working with no signal.
 // Bump VERSION whenever index.html changes so iPads pick up the new copy.
-const VERSION = 'wa-v16';
+const VERSION = 'wa-v17';
 const FILES = ['./', './index.html', './app.js', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png', './shared/sp.js', './shared/live.js',
   './shared/pdfkit.js', './shared/logo.png', './sampling/pdf-lib.min.js', './pdf.js'];
 
