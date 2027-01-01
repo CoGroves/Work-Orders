@@ -179,3 +179,11 @@ dialog .df{padding:0 18px 18px;display:flex;gap:10px;justify-content:flex-end;fl
 
 .cocr{display:grid;grid-template-columns:70px 120px 1fr 74px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.cocr .quick button{min-width:44px}
 @media(max-width:600px){.cocr{grid-template-columns:56px 1fr 64px}.cocr>.quick,.cocr>span:nth-child(3){grid-column:1/-1;grid-row:2}}
+
+/* one-photo boxes: last visit, location, well condition, finished well */
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:12px}
+.shot{border:2px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.shot>b{font-size:16px}.shot>small{color:var(--mute);font-size:14px;line-height:1.3}
+.shot .pic{flex:1;min-height:110px;display:grid;place-items:center;background:color-mix(in srgb,var(--mute) 9%,transparent);border-radius:10px;overflow:hidden;text-align:center;padding:0}
+.shot .pic .ph,.shot .pic .v{width:100%;height:100%}.shot .pic img{width:100%;height:150px;object-fit:cover;display:block;border-radius:10px}
+.shot .need{color:var(--warn);font-weight:700}.shot .camBtn{justify-content:center}.shot.last{border-style:dashed}.shot.last .pic>span{padding:10px}

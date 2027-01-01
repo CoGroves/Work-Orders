@@ -54,7 +54,9 @@ async function send(j){
   const U=held()?[]:unsent(j);let k=0;
   if(U.length){const pd=l.pics||(l.pics=(await SP.folder(d.id,'Photos')).id);l.ph=l.ph||{};if(!l.pn)l.pn=await used(pd);
     for(const{w,p}of U){step=`Sending photo ${++k} of ${U.length}`;paint();const b=await FF.pget(p.id).catch(()=>null);if(!b){l.ph[p.id]='missing';continue}
-      const n=SP.clean(FF.name(w)),i=(l.pn[n]||0)+1,name=SP.clean(`${n} ${i}${p.kind?' '+p.kind:''}`)+'.jpg';await SP.put(pd,name,b,'image/jpeg');l.pn[n]=i;l.ph[p.id]=name;FF.persist()}
+      const n=SP.clean(FF.name(w)),old=(p.was||[]).find(x=>String(l.ph[x]||'').startsWith(n+' ')),i=(l.pn[n]||0)+1,name=old?l.ph[old]:SP.clean(`${n} ${i}${p.kind?' '+p.kind:''}`)+'.jpg';await SP.put(pd,name,b,'image/jpeg');
+      /* a retake writes over the photo it replaced */
+      if(old)delete l.ph[old];else l.pn[n]=i;l.ph[p.id]=name;FF.persist()}
     await tell()}
   if(busyFile)throw Object.assign(new Error('locked'),{kind:'locked'});
 }
@@ -115,7 +117,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-lv],[data-
   if(d==='in')signin(j);
   else if(d==='out')FF.msg('Sign out of SharePoint?','Jobs stay on this iPad, but new entries won\'t go to the office until someone signs in.',[['Cancel',''],['Sign out','danger',()=>{SP.signOut();paint()}]]);
   else if(d==='now')now(j);else if(d==='pick')pick(j);else if(d==='more')options(j);else if(d==='on'){live(j).off=false;FF.persist();now(j)}});
-FF.live={now,pdfs:async(j,F)=>{const l=live(j);if(l.off)return;const fn=names(l),fk=l.fk=l.fk||{};for(const f of F){try{const n=fn[f.key]||f.name;await FF.pput('pdf:'+j.id+':'+n,new Blob([await f.arrayBuffer()],{type:'application/pdf'}));l.pdf=[...new Set([...(l.pdf||[]),n])];if(f.key){fn[f.key]=n;fk[f.key]=[j.updated,held()].join()}}catch(e){}}FF.persist();now(j)}};
+FF.live={now,site,at:id=>`/drives/${DRIVE}/items/${id}`,ask:(j,e)=>{if(!live(j).off){problem[j.id]=e;paint()}},pdfs:async(j,F)=>{const l=live(j);if(l.off)return;const fn=names(l),fk=l.fk=l.fk||{};for(const f of F){try{const n=fn[f.key]||f.name;await FF.pput('pdf:'+j.id+':'+n,new Blob([await f.arrayBuffer()],{type:'application/pdf'}));l.pdf=[...new Set([...(l.pdf||[]),n])];if(f.key){fn[f.key]=n;fk[f.key]=[j.updated,held()].join()}}catch(e){}}FF.persist();now(j)}};
 FF.shown=v=>{shown='';paint();v==='job'?remind():asked++};
 const wake=()=>setTimeout(()=>{nextTry=0;tick()},1200);
 addEventListener('online',wake);addEventListener('pageshow',wake);document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});setInterval(tick,5000);
