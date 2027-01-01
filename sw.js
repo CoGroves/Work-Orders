@@ -1,6 +1,6 @@
 // Keeps the Well Abandonment form working with no signal.
 // Bump VERSION whenever index.html changes so iPads pick up the new copy.
-const VERSION = 'wa-v18';
+const VERSION = 'wa-v19';
 const FILES = ['./', './index.html', './app.js', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png', './shared/sp.js', './shared/live.js',
   './shared/pdfkit.js', './shared/logo.png', './sampling/pdf-lib.min.js', './pdf.js', './guide.js', './shared/ref.js', './reference/field-guide.md'];
 // Reference PDFs and the PDF viewer. The form still installs if one is missing. Copies already on the iPad are reused to save data,
