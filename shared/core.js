@@ -26,6 +26,27 @@ FF.seg=(k,opts,v,cls='',job)=>`<div class="seg ${cls}">${opts.map(([a,n,s])=>`<b
 FF.ctr=(label,k,v)=>`<div class="ctr"><span>${label}</span><button type="button" data-inc="${k}" data-by="-1" aria-label="Fewer: ${label}">−</button><b data-ctr="${k}">${+v||0}</b><button type="button" data-inc="${k}" data-by="1" aria-label="More: ${label}">+</button></div>`;
 FF.chk=(label,k,v)=>`<label class="chk"><input type="checkbox" data-c="${k}" ${v?'checked':''}> ${label}</label>`;
 FF.cam=(label,kind)=>`<label class="btn sm camBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>${esc(label)}<input type="file" accept="image/*" capture="environment" data-photo="${esc(kind)}" hidden></label>`;
+/* One photo of one kind, with its own box. Taking it again replaces it. o.geo stamps the GPS location, o.opt makes it optional. */
+FF.shot=(title,hint,kind,o={})=>`<div class="shot" data-shot="${esc(kind)}"${o.opt?' data-opt':''}><b>${esc(title)}</b><small>${esc(hint)}</small><div class="pic" data-pic></div><div class="small" data-pnote></div>${FF.cam('Take photo',kind).replace('data-photo=',`data-one${o.geo?' data-geo':''} data-photo=`).replace('Take photo','<span data-plabel>Take photo</span>')}</div>`;
+/* latest photo of a kind. Photos became required for work dated on or after PHOTO_RULE, so finished older jobs stay finished. */
+FF.shotOf=(w,kind)=>(w.photos||[]).filter(p=>p.kind===kind).pop();
+const PHOTO_RULE='2027-01-01';FF.shotDue=(w,j)=>(w.date||j.date||today())>=PHOTO_RULE;
+/* Best GPS fix within a few seconds: stops early at 20 ft or better. Accuracy is in feet. */
+FF.locate=()=>new Promise((res,rej)=>{
+  const G=navigator.geolocation;if(!G)return rej({code:2});let best=null,id=null,over=false;const t0=Date.now();
+  const end=e=>{if(over)return;over=true;clearInterval(t);if(id!=null)G.clearWatch(id);best?res(best):rej(e||{code:3})};
+  const t=setInterval(()=>{const s=Date.now()-t0;if(s>25000||(best&&s>12000))end()},500);
+  id=G.watchPosition(p=>{const c=p.coords,acc=Math.max(1,Math.round(c.accuracy*3.281));if(!best||acc<best.acc)best={lat:c.latitude.toFixed(6),lon:c.longitude.toFixed(6),acc};if(best.acc<=20)end()},e=>{if(e.code===1)end(e)},{enableHighAccuracy:true,maximumAge:0,timeout:25000});
+});
+/* Writes the location into the photo file too, so maps and photo apps can read it */
+async function geotag(blob,g){
+  const b=new Uint8Array(await blob.arrayBuffer());if(b[0]!==0xFF||b[1]!==0xD8)return blob;
+  const T=new Uint8Array(140),v=new DataView(T.buffer),e=(o,tag,type,n)=>{v.setUint16(o,tag);v.setUint16(o+2,type);v.setUint32(o+4,n)};
+  const dms=(o,x)=>{x=Math.abs(+x);const d=Math.floor(x),m=Math.floor((x-d)*60),s=Math.round(((x-d)*60-m)*60*10000);[d,1,m,1,s,10000].forEach((q,i)=>v.setUint32(o+i*4,q))};
+  v.setUint32(0,0x4D4D002A);v.setUint32(4,8);v.setUint16(8,1);e(10,0x8825,4,1);v.setUint32(18,26);
+  v.setUint16(26,5);e(28,0,1,4);T.set([2,3,0,0],36);e(40,1,2,2);T[48]=(+g.lat<0?'S':'N').charCodeAt(0);e(52,2,5,3);v.setUint32(60,92);e(64,3,2,2);T[72]=(+g.lon<0?'W':'E').charCodeAt(0);e(76,4,5,3);v.setUint32(84,116);dms(92,g.lat);dms(116,g.lon);
+  const h=new Uint8Array([0xFF,0xD8,0xFF,0xE1,0,148,69,120,105,102,0,0]);return new Blob([h,T,b.subarray(2)],{type:'image/jpeg'});
+}
 FF.checks=R=>`<ul class="rc">${R.map(c=>`<li class="${c.ok===true?'ok':c.ok===false?'bad':'na'}"><span class="i">${c.ok===true?'✓':c.ok===false?'!':'○'}</span><span>${esc(c.t)}${c.c?`<cite>${esc(c.c)}</cite>`:''}</span></li>`).join('')}</ul>`;
 FF.chunk=(a,n)=>{const o=[];for(let i=0;i<Math.max(a.length,1);i+=n)o.push(a.slice(i,i+n));return o};
 
@@ -40,7 +61,7 @@ const msg=FF.msg=(title,body,buttons=[['OK','pri']])=>{
 FF.start=A=>{
 let jobs={},cur=null,saveTimer=null,editing=null;
 FF.cur=()=>cur;FF.renderJob=()=>renderJob();
-Object.assign(FF,{A,jobs:()=>jobs,persist:()=>persist(),open:id=>openJob(id),hasEntries:j=>hasEntries(j),name:w=>nm(w),pget:id=>pget(id),pput:(id,b)=>pput(id,b),pdel:id=>pdel(id)});
+Object.assign(FF,{A,jobs:()=>jobs,persist:()=>persist(),open:id=>openJob(id),hasEntries:j=>hasEntries(j),name:w=>nm(w),pget:id=>pget(id),pput:(id,b)=>pput(id,b),pdel:id=>pdel(id),purl:id=>purlOf(id)});
 /* ---------- page ---------- */
 document.body.insertAdjacentHTML('afterbegin',`
 <header class="top"><button id="backBtn" hidden aria-label="All jobs">‹ Jobs</button><h1 id="title"></h1><span class="save" id="saveState" role="status"></span></header>
@@ -137,7 +158,7 @@ function refresh(i){
   el.querySelector('[data-diag]').innerHTML=A.side(w,cur,R);if(!w.date){const x=el.querySelector('[data-k="date"]');if(x&&x.value!==cur.date)x.value=cur.date}A.after&&A.after(w,cur,el);
 }
 const refreshAll=()=>L().forEach((w,i)=>refresh(i));
-FF.redraw=i=>{cardEl(i).querySelector('[data-body]').innerHTML=A.card(L()[i],cur,i);refresh(i)};
+FF.redraw=i=>{cardEl(i).querySelector('[data-body]').innerHTML=A.card(L()[i],cur,i);photosUI(i);refresh(i)};
 function totals(){
   const ws=L(),d=ws.filter(w=>A.done(w,cur)).length;$('#progBar').style.width=(ws.length?d/ws.length*100:0)+'%';$('#progTxt').textContent=`${d} of ${ws.length} ${A.many} complete`;
   A.afterTotals&&A.afterTotals(cur);$('#totals').innerHTML=A.totals(cur).map(([v,t])=>`<div><b>${esc(v)}</b><span class="mute">${esc(t)}</span></div>`).join('');backupNote();
@@ -161,7 +182,7 @@ $('#jobForm').addEventListener('submit',e=>{
   else{const j=mkJob(v);j[A.list]=[mkItem(j,{id:A.firstId})];jobs[j.id]=j;persist();openJob(j.id)}
   $('#dJob').close();
 });
-$('#delJob').addEventListener('click',()=>{$('#dJob').close();msg('Delete this job?','This removes the job and everything entered for it from this iPad. Back it up first if you need it.',[['Cancel',''],['Delete job','danger',()=>{editing[A.list].forEach(w=>(w.photos||[]).forEach(p=>pdel(p.id)));delete jobs[editing.id];cur=null;persist();renderJobs()}]])});
+$('#delJob').addEventListener('click',()=>{$('#dJob').close();msg('Delete this job?','This removes the job and everything entered for it from this iPad. Back it up first if you need it.',[['Cancel',''],['Delete job','danger',()=>{editing[A.list].forEach(w=>(w.photos||[]).forEach(p=>pdel(p.id)));Object.values((editing.live||{}).visit||{}).forEach(r=>pdel(r.k));delete jobs[editing.id];cur=null;persist();renderJobs()}]])});
 
 /* ---------- entry ---------- */
 const V=$('#vJob');
@@ -178,9 +199,15 @@ V.addEventListener('change',async e=>{
   if(!card)return;const i=+card.dataset.i,w=L()[i];
   if(t.dataset.c){setp(w,t.dataset.c,t.checked);onEdit(card);return}
   if(!t.matches('[data-photo]'))return;
-  const kind=t.dataset.photo,files=[...t.files];t.value='';
-  for(const f of files){try{const b=await stamp(f,w,kind);if(!b)throw 0;const id=uid();await pput(id,b);(w.photos=w.photos||[]).push({id,taken:Date.now(),kind})}catch(err){msg('Photo not saved','The photo could not be saved on this iPad. Free up some storage and try again.')}}
-  touch();persist();photosUI(i);refresh(i);totals();
+  const j=cur,kind=t.dataset.photo,one=t.dataset.one!=null,geo=t.dataset.geo!=null,files=[...t.files];t.value='';if(!files.length)return;
+  const g=geo?await place():null;
+  for(const f of files){try{let b=await stamp(f,w,kind,j,g);if(!b)throw 0;if(g)b=await geotag(b,g);const id=uid(),p={id,taken:Date.now(),kind};if(g)p.gps=g;await pput(id,b);
+    /* was = the photos this one replaces, so live.js can write over the same file in SharePoint */
+    const old=one?(w.photos||[]).filter(x=>x.kind===kind):[];if(old.length)p.was=old.flatMap(x=>[x.id,...(x.was||[])]);
+    w.photos=[...(w.photos||[]).filter(x=>!old.includes(x)),p];old.forEach(x=>pdel(x.id));A.onPhoto&&A.onPhoto(w,p)}catch(err){console.error(err);msg('Photo not saved','The photo could not be saved on this iPad. Free up some storage and try again.')}}
+  j.updated=Date.now();persist();
+  /* the GPS can take a while, so find the card again */
+  const n=cur===j?L().indexOf(w):-1;if(n>=0){if(g)for(const k of['lat','lon']){const x=cardEl(n).querySelector(`[data-k="${k}"]`);if(x)x.value=w[k]}photosUI(n);refresh(n);totals()}
 });
 V.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const card=b.closest('.well'),d=b.dataset;
@@ -216,17 +243,32 @@ const ptx=(mode,fn)=>pdb().then(d=>new Promise((res,rej)=>{const t=d.transaction
 const pput=(id,b)=>ptx('readwrite',s=>s.put(b,id)),pget=id=>ptx('readonly',s=>s.get(id));
 const pdel=id=>{if(purl.has(id)){URL.revokeObjectURL(purl.get(id));purl.delete(id)}return ptx('readwrite',s=>s.delete(id)).catch(()=>{})};
 async function purlOf(id){if(purl.has(id))return purl.get(id);try{const b=await pget(id);if(!b)return null;const u=URL.createObjectURL(b);purl.set(id,u);return u}catch(e){return null}}
-async function stamp(file,w,kind){
+/* Location for a photo. Never loses the photo: if there is no fix, the crew can try again or save it without one. */
+async function place(){
+  for(;;){
+    msg('Getting the GPS location…','Stay at the well. This can take up to 25 seconds.',[]);
+    try{const g=await FF.locate();$('#dMsg').close();return g}
+    catch(e){const again=await new Promise(r=>{const d=$('#dMsg');d.addEventListener('close',()=>setTimeout(()=>r(false),50),{once:true});
+      msg('No GPS location',e.code===1?'Location is turned off for this form. Turn it on in the iPad\'s <b>Settings &gt; Privacy &amp; Security &gt; Location Services</b> (Safari Websites), then tap <b>Try again</b>.':'The iPad could not find its location. Move clear of buildings and trees, then tap <b>Try again</b>.',[['Save without GPS','',()=>r(false)],['Try again','pri',()=>r(true)]])});
+      if(!again)return null}
+  }
+}
+async function stamp(file,w,kind,j,g){
   const src=URL.createObjectURL(file),img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=src});
   const sc=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)),X=Math.round(img.naturalWidth*sc),Y=Math.round(img.naturalHeight*sc),c=document.createElement('canvas');c.width=X;c.height=Y;const x=c.getContext('2d');x.drawImage(img,0,0,X,Y);URL.revokeObjectURL(src);
-  const fs=Math.max(16,Math.round(X/48)),bar=Math.round(fs*2.1),d=new Date();x.fillStyle='rgba(31,38,23,.8)';x.fillRect(0,Y-bar,X,bar);x.fillStyle='#fff';x.textBaseline='middle';x.font=`600 ${fs}px -apple-system,"Segoe UI",Arial,sans-serif`;
-  x.fillText([cur.site||'Site',nm(w),kind,d.toLocaleDateString()+' '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})].filter(Boolean).join(' · '),Math.round(fs*.8),Y-bar/2,X-fs*1.6);
+  const fs=Math.max(16,Math.round(X/48)),bar=Math.round(fs*(g?3.5:2.1)),d=new Date();x.fillStyle='rgba(31,38,23,.8)';x.fillRect(0,Y-bar,X,bar);x.fillStyle='#fff';x.textBaseline='middle';x.font=`600 ${fs}px -apple-system,"Segoe UI",Arial,sans-serif`;
+  x.fillText([j.site||'Site',nm(w),kind,d.toLocaleDateString()+' '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})].filter(Boolean).join(' · '),Math.round(fs*.8),g?Y-bar+fs*1.1:Y-bar/2,X-fs*1.6);
+  if(g)x.fillText(`GPS ${g.lat}, ${g.lon} (within about ${g.acc} ft)`,Math.round(fs*.8),Y-fs*1.05,X-fs*1.6);
   return new Promise(r=>c.toBlob(r,'image/jpeg',.82));
 }
 function photosUI(i){
-  const w=L()[i],box=cardEl(i)&&cardEl(i).querySelector('[data-photos]');if(!box)return;const list=w.photos||[];
-  box.innerHTML=list.map((p,k)=>`<div class="ph"><button type="button" class="v" data-pview="${esc(p.id)}" aria-label="View photo ${k+1}"><img data-pimg="${esc(p.id)}" alt=""></button><button type="button" class="x" style="min-width:0" data-pdel="${esc(p.id)}" aria-label="Delete photo ${k+1}">×</button></div>`).join('');
-  list.forEach(p=>purlOf(p.id).then(u=>{const im=box.querySelector(`[data-pimg="${CSS.escape(p.id)}"]`);if(im&&u)im.src=u}));
+  const w=L()[i],el=cardEl(i),box=el&&el.querySelector('[data-photos]');if(!box)return;const all=w.photos||[],inBox=[];
+  const tile=(p,k)=>`<div class="ph"><button type="button" class="v" data-pview="${esc(p.id)}" aria-label="View photo ${k+1}"><img data-pimg="${esc(p.id)}" alt=""></button><button type="button" class="x" style="min-width:0" data-pdel="${esc(p.id)}" aria-label="Delete photo ${k+1}">×</button></div>`;
+  el.querySelectorAll('[data-shot]').forEach(s=>{const p=FF.shotOf(w,s.dataset.shot),q=x=>s.querySelector(x);if(p)inBox.push(p);
+    q('[data-pic]').innerHTML=p?tile(p,all.indexOf(p)):s.dataset.opt!=null?'<span class="mute small">Optional</span>':'<span class="need">Required</span>';q('[data-plabel]').textContent=p?'Retake':'Take photo';s.classList.toggle('got',!!p);
+    q('[data-pnote]').textContent=!p||!s.querySelector('[data-geo]')?'':p.gps?`GPS ${p.gps.lat}, ${p.gps.lon}, within about ${p.gps.acc} ft`:'No GPS on this photo. Retake it if you can.'});
+  box.innerHTML=all.filter(p=>!inBox.includes(p)).map(p=>tile(p,all.indexOf(p))).join('');
+  all.forEach(p=>purlOf(p.id).then(u=>{const im=el.querySelector(`[data-pimg="${CSS.escape(p.id)}"]`);if(im&&u)im.src=u}));
 }
 const base=FF.base=(j=cur)=>(((j&&j.date)||today())+' '+((j&&j.site)||'Job')).replace(/[^\w .-]+/g,'').trim();
 async function send(files,title){
@@ -239,7 +281,9 @@ $('#photoBtn').addEventListener('click',async()=>{
 });
 
 /* ---------- back up and send ---------- */
-FF.photos=async(j=cur)=>{const o=[];for(const w of j[A.list])for(const p of w.photos||[]){const b=await pget(p.id).catch(()=>null);if(b)o.push({bytes:await b.arrayBuffer(),cap:[nm(w),p.kind,new Date(p.taken).toLocaleString([],{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})].filter(Boolean).join(' - ')})}return o};
+/* Photos for the PDFs, made smaller so each saved PDF uses less cellular data */
+const small=async b=>{const u=URL.createObjectURL(b),m=new Image();try{await new Promise((a,z)=>{m.onload=a;m.onerror=z;m.src=u})}finally{URL.revokeObjectURL(u)}const k=Math.min(1,1100/Math.max(m.naturalWidth,m.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(m.naturalWidth*k);c.height=Math.round(m.naturalHeight*k);c.getContext('2d').drawImage(m,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.75))};
+FF.photos=async(j=cur)=>{const o=[];for(const w of j[A.list])for(const p of w.photos||[]){const b=await pget(p.id).catch(()=>null);if(b)o.push({bytes:await (await small(b).catch(()=>null)||b).arrayBuffer(),cap:[nm(w),p.kind,new Date(p.taken).toLocaleString([],{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}),p.gps&&`GPS ${p.gps.lat}, ${p.gps.lon}`].filter(Boolean).join(' - ')})}return o};
 FF.send=send;
 /* Browsers often save only the first file from one tap, so each file gets its own Save button.
    all = {label, make} builds one file holding everything. */
