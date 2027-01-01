@@ -70,7 +70,7 @@ PDFS.form=async(j,X,photos)=>{
   }
   if(photos.length)for(const c of FF.chunk(photos,4)){const p=D.doc.addPage([792,612]);D.box(p,`Photo log: ${j.site}${j.siteCode?' ('+j.siteCode+')':''}`,L,R,18,38,{b:1,s:13});
     for(let i=0;i<c.length;i++){const m=await D.doc.embedJpg(c[i].bytes),x=L+(i%2)*371,y=42+(i>>1)*255,k=Math.min(355/m.width,225/m.height);D.rect(p,x,y,x+363,y+248);p.drawImage(m,{x:x+(363-m.width*k)/2,y:612-y-4-m.height*k,width:m.width*k,height:m.height*k});D.box(p,c[i].cap,x,x+363,y+231,y+246,{s:8.5})}D.box(p,FF.fmtDate(j.date),L,R,565,580,{s:8})}
-  return D.out(FF.base()+' Sampling Form.pdf');
+  return D.out(FF.base(j)+' Sampling Form.pdf');
 };
 
 /* ---------- KDHE event summary ---------- */
@@ -85,7 +85,7 @@ PDFS.kdhe=async(j,X)=>{
     if(P.length>1)D.box(p,`Page ${q+1} of ${P.length}`,484,580,20,30,{s:8});
     await D.sig(p,j.sig,290,480,738,767);
   }
-  return D.out(FF.base()+' KDHE Summary.pdf');
+  return D.out(FF.base(j)+' KDHE Summary.pdf');
 };
 
 /* ---------- chain of custody ---------- */
@@ -106,6 +106,6 @@ PDFS.coc=async(j,X)=>{
       for(let i=0;i<Math.min(4,hands.length);i++){const h=hands[i],y=Y[i],y1=Y[i+1];if(i)l(h.rc,36,112,y+8.5,{s:7});await D.sig(p,h.rs,116,222,y+.5,y1-.5);D.box(p,dt(h.rt),248,328,y+4,y1,{s:8.5});l(h.cc,330,400,y+8.5,{s:7});await D.sig(p,h.cs,402,523,y+.5,y1-.5);D.box(p,dt(h.ct),549,630,y+4,y1,{s:8.5})}
       D.box(p,String(q+1),658,688,557,569,{b:1,s:10});D.box(p,String(P.length),699,730,557,569,{b:1,s:10});
   }
-  return D.out(FF.base()+' COC.pdf');
+  return D.out(FF.base(j)+' COC.pdf');
 };
 }

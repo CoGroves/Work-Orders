@@ -31,7 +31,7 @@ DP.logs=async(j,X,photos)=>{
   }
   if(photos.length)for(const c of FF.chunk(photos,4)){const p=D.doc.addPage([612,792]);D.box(p,`Photo log: ${j.site}${j.siteCode?' ('+j.siteCode+')':''}`,L,R,20,40,{b:1,s:13});
     for(let i=0;i<c.length;i++){const m=await D.doc.embedJpg(c[i].bytes),x=L+(i%2)*280,y=46+(i>>1)*335,k=Math.min(266/m.width,300/m.height);D.rect(p,x,y,x+274,y+328);p.drawImage(m,{x:x+(274-m.width*k)/2,y:792-y-4-m.height*k,width:m.width*k,height:m.height*k});D.box(p,c[i].cap,x,x+274,y+308,y+326,{s:8})}D.foot(p)}
-  return D.out(FF.base()+' Drilling Logs.pdf');
+  return D.out(FF.base(j)+' Drilling Logs.pdf');
 };
 DP.wwc=async(j,X)=>{
   const D=await PK.start(),M=X.used(j).filter(X.isMW);
@@ -47,6 +47,6 @@ DP.wwc=async(j,X)=>{
     sec('Lithologic log');const rh=Math.min(26,(690-y)/Math.max(1,w.layers.length));for(const l of w.layers){D.rect(p,L,y,69,y+rh);D.rect(p,69,y,109,y+rh);D.rect(p,109,y,R,y+rh);D.box(p,l.from,L,69,y,y+rh,{s:9});D.box(p,l.to,69,109,y,y+rh,{s:9});D.box(p,X.kolar(l),109,R,y,y+rh,{a:'l',s:9});y+=rh}
     D.foot(p);
   }
-  return D.out(FF.base()+' WWC-5 Worksheet.pdf');
+  return D.out(FF.base(j)+' WWC-5 Worksheet.pdf');
 };
 }

@@ -239,7 +239,7 @@ $('#photoBtn').addEventListener('click',async()=>{
 });
 
 /* ---------- back up and send ---------- */
-FF.photos=async()=>{const o=[];for(const w of L())for(const p of w.photos||[]){const b=await pget(p.id).catch(()=>null);if(b)o.push({bytes:await b.arrayBuffer(),cap:[nm(w),p.kind,new Date(p.taken).toLocaleString([],{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})].filter(Boolean).join(' - ')})}return o};
+FF.photos=async(j=cur)=>{const o=[];for(const w of j[A.list])for(const p of w.photos||[]){const b=await pget(p.id).catch(()=>null);if(b)o.push({bytes:await b.arrayBuffer(),cap:[nm(w),p.kind,new Date(p.taken).toLocaleString([],{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})].filter(Boolean).join(' - ')})}return o};
 FF.send=send;
 /* Browsers often save only the first file from one tap, so each file gets its own Save button.
    all = {label, make} builds one file holding everything. */
