@@ -138,10 +138,12 @@ function card(w,j){
 const used=j=>{const a=j.borings.filter(w=>w.start||filled(w.td)||w.layers.length||w.pid.length);return a.length?a:j.borings};
 /* ---------- PDFs ---------- */
 const X={used,isMW,describe,kolar,rng,fills,water,screenTop,screenBot,hole,GEO,RIGS,DIAS,FILLS,list:s=>String(s||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean)};
-const MAKE={logs:['Drilling logs',async j=>DP.logs(j,X,await FF.photos())],wwc:['WWC-5 worksheet',j=>DP.wwc(j,X)]};
+const MAKE={logs:['Drilling logs',async(j,ph=true)=>DP.logs(j,X,ph?await FF.photos(j):[])],wwc:['WWC-5 worksheet',j=>DP.wwc(j,X)]};
+/* What ../shared/live.js saves by itself once the form is signed. */
+const autoPDFs=(j,ph)=>Object.entries(MAKE).filter(([k])=>k!=='wwc'||used(j).some(isMW)).map(([k,v])=>[k,v[0],true,()=>v[1](j,ph)]);
 async function makePDF(keys){
   const j=FF.cur();FF.msg('Making the PDF…','This takes a few seconds.',[]);
-  try{const F=[];for(const k of keys){const x=await MAKE[k][1](j);x.label=MAKE[k][0];F.push(x)}
+  try{const F=[];for(const k of keys){const x=await MAKE[k][1](j);x.label=MAKE[k][0];x.key=k;F.push(x)}
     FF.live&&FF.live.pdfs(j,F);
     if(F.length===1)FF.sendList('PDF is ready',F);else FF.sendList('PDFs are ready',F,{label:'Save both as one PDF',file:await DP.join(F,FF.base()+' Drilling.pdf')})}
   catch(e){console.error(e);FF.msg('Could not make the PDF','Open the form once with signal so it can store everything it needs, then try again.')}
@@ -203,6 +205,7 @@ FF.start({
     return [[ft(mw)+' ft','drilled in wells'],[ft(j.borings.filter(w=>!isMW(w)))+' ft','drilled in soil borings'],[m!=null?`${L} of ${m}`:L,m!=null?'soil samples (work order maximum)':'soil samples'],...(ds.length?[[plus30(ds[0]),'first WWC-5 due in KOLAR (30 days, K.A.R. 28-30-4)']]:[])]},
   foot:[['pdf','Make PDFs']],prints:[],
   jobClick(b){if(b.dataset.job==='pdf')pdfMenu();return false},
+  pdfs:autoPDFs,
   files:j=>[excel(j)]
 });
 }

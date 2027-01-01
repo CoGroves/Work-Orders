@@ -1,6 +1,6 @@
 // Keeps the Drilling Log Form working with no signal.
 // Bump VERSION whenever this form or anything in ../shared changes so iPads pick up the new copy.
-const PRE = 'dl-', VERSION = PRE + 'v4';
+const PRE = 'dl-', VERSION = PRE + 'v5';
 const FILES = ['./', './index.html', './app.js', './pdf.js', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png',
   '../shared/core.css', '../shared/core.js', '../shared/logo.png', '../shared/pdfkit.js', '../shared/sp.js', '../shared/live.js', '../sampling/pdf-lib.min.js'];
 
