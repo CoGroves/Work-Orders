@@ -1,7 +1,7 @@
 /* Field rules for groundwater sampling, summarized from the KDHE Monitoring RFP, Revision 8 (April 2019).
    Each line: heading, rule, section, PDF page. To add a document, put the PDF in /reference, list it here and in sw.js. */
 REF.start({
-  button:'RFP Guide',
+  button:'RFP Guide',help:{section:'GW Sampling'},
   note:'Short versions of the KDHE Monitoring RFP. Tap a rule to read the full wording. The work order may add site-specific instructions.',
   docs:[{id:'mon-rfp-8',name:'KDHE Monitoring RFP, Revision 8 (April 2019)',short:'RFP',url:'../reference/mon-rfp-rev8.pdf'}],
   groups:[

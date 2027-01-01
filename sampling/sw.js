@@ -1,13 +1,14 @@
 // Keeps the Groundwater Sampling Form working with no signal.
 // Bump VERSION whenever this form or anything in ../shared changes so iPads pick up the new copy.
-const PRE = 'gs-', VERSION = PRE + 'v12';
+const PRE = 'gs-', VERSION = PRE + 'v13';
 const FILES = ['./', './index.html', './app.js', './guide.js', './pdf.js', './last.js', './pdf-lib.min.js', './pace.pdf', './kdhe.pdf', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png',
-  '../shared/core.css', '../shared/core.js', '../shared/logo.png', '../shared/ref.js', '../shared/sp.js', '../shared/live.js', '../shared/viewer/pdf.min.js', '../shared/viewer/pdf.worker.min.js'];
-// Reference PDFs. The form still installs if one of these is missing.
-const DOCS = ['../reference/mon-rfp-rev8.pdf'];
+  '../shared/core.css', '../shared/core.js', '../shared/logo.png', '../shared/ref.js', '../shared/sp.js', '../shared/live.js', '../reference/field-guide.md'];
+// Reference PDFs and the PDF viewer. The form still installs if one is missing. Copies already on the iPad are reused to save data,
+// so give a PDF a new file name when it is replaced.
+const DOCS = ['../shared/viewer/pdf.min.js', '../shared/viewer/pdf.worker.min.js', '../reference/mon-rfp-rev8.pdf'];
 
 const fill = async () => { const c = await caches.open(VERSION); for (const f of FILES) if (!(await c.match(f))) await c.add(f); };
-const guides = async () => { const c = await caches.open(VERSION); for (const f of DOCS) if (!(await c.match(f))) await c.add(f).catch(() => {}); };
+const guides = async () => { const c = await caches.open(VERSION); for (const f of DOCS) if (!(await c.match(f))) { const old = await caches.match(f); if (old) await c.put(f, old); else await c.add(f).catch(() => {}); } };
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(guides).then(() => self.skipWaiting())));
 // Only clears this form's own old copies. The other field forms share this web address.
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
