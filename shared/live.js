@@ -8,6 +8,8 @@ const DRIVE='b!GyacqwovJ0mcxb4XhpjhwoJnwDJldP1LtiDmWFNYCzNiJwJYnutpQqW0SDglMkOW'
 const live=j=>j.live||(j.live={}),t12=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const HOLD='larsen-hold-photos:'+A.tag,held=()=>{try{return localStorage.getItem(HOLD)==='1'}catch(e){return false}};
 const pics=j=>j[A.list].flatMap(w=>(w.photos||[]).map(p=>({w,p}))),unsent=j=>pics(j).filter(x=>!(live(j).ph||{})[x.p.id]);
+/* Saved PDF names by key. They stay the same for the whole job, even if the date or site name is corrected later. */
+const names=l=>l.fn||(l.fn=l.fp?{'':l.fp}:{}),signs=j=>(j.sig?1:0)+(A.signs?A.signs(j):0);
 const doneIds=j=>j[A.list].filter(w=>A.done(w,j)).map(w=>w.id||'?');
 const changed=j=>!(live(j).sent>=j.updated),pending=j=>changed(j)||(!held()&&unsent(j).length>0)||(live(j).pdf||[]).length>0;
 let sending=null,step='',needSign=false,offline=false,problem={},nextTry=0,first={},urgent=new Set();
@@ -32,17 +34,23 @@ const status=(j,l,left)=>({v:1,app:A.tag,form:A.title,id:j.id,site:j.site,siteCo
 /* Highest photo number already in the folder for each item, so a restored job never writes over earlier photos. */
 async function used(pd){const o={};let u=`/drives/${DRIVE}/items/${pd}/children?$select=name&$top=200`;while(u){const r=await SP.g('GET',u);(r.value||[]).forEach(x=>{const m=/^(.+?) (\d+)(?: [^\d]*)?\.jpg$/.exec(x.name);if(m)o[m[1]]=Math.max(o[m[1]]||0,+m[2])});u=r['@odata.nextLink']}return o}
 async function send(j){
-  const l=live(j),stamp=j.updated,ids=doneIds(j),signed=!!j.sig;let busyFile='';
+  const l=live(j),stamp=j.updated,ids=doneIds(j),signed=signs(j);let busyFile='';
   step='Saving entries';paint();const d=await dir(j);
   await SP.put(d.id,`Job data ${j.id}.json`,json({app:A.tag,kind:'backup',savedAt:new Date().toISOString(),job:copy(j),photos:{}}));
   for(const f of A.files(j)){l.xl=l.xl||f.name;try{await SP.put(d.id,l.xl,f,f.type)}catch(e){if(e.kind!=='locked')throw e;busyFile=l.xl}}
-  /* A form can make its finished PDF by itself once it is signed. It is made again when something changes. */
-  if(A.auto&&(j.sig||l.fp)){const key=[stamp,held()].join();if(l.fpk!==key){step='Making the signed PDF';paint();let f=null;try{f=await A.auto(j,!held());l.fpBad=false}catch(e){console.error(e);l.fpBad=true}
-    if(f){l.fp=l.fp||f.name;step='Saving the signed PDF';paint();await SP.put(d.id,l.fp,f,f.type);l.fpk=key;FF.persist()}}}
+  /* PDFs the crew made by hand go first, so an automatic one made from newer entries is never replaced by an older one. */
+  for(const n of [...(l.pdf||[])]){const b=await FF.pget('pdf:'+j.id+':'+n).catch(()=>null);if(b)await SP.put(d.id,n,b,'application/pdf');l.pdf=l.pdf.filter(x=>x!==n);FF.persist();FF.pdel('pdf:'+j.id+':'+n)}
+  /* The forms make their PDFs by themselves once signed, and again when something changes. A PDF made by hand before
+     signing is kept up to date too. A.pdfs lists [key, label, ready, make]. One that fails never stops the others. */
+  const T=A.pdfs?A.pdfs(j,!held()):A.auto?[['','Signed PDF',true,()=>A.auto(j,!held())]]:[],fn=names(l),fk=l.fk=l.fk||{},key=[stamp,held()].join(),bad=[];
+  for(const[k,label,ready,make]of T){if(!(fn[k]||(j.sig&&ready))||fk[k]===key)continue;
+    step='Making the PDFs';paint();let f=null;try{f=await make()}catch(e){console.error(e)}
+    if(!f){bad.push(label);continue}
+    fn[k]=fn[k]||f.name;step='Saving the PDFs';paint();await SP.put(d.id,fn[k],f,f.type);fk[k]=key;FF.persist()}
+  l.bad=bad;
   const hub=await SP.folder(ROOT,HUB),tell=()=>SP.put(hub.id,`${j.id}.json`,json(status(j,l,unsent(j).length)));
   await tell();
   if(!busyFile){l.sent=stamp;l.done=ids;l.sg=signed}l.last=Date.now();FF.persist();
-  for(const n of [...(l.pdf||[])]){const b=await FF.pget('pdf:'+j.id+':'+n).catch(()=>null);if(b)await SP.put(d.id,n,b,'application/pdf');l.pdf=l.pdf.filter(x=>x!==n);FF.persist();FF.pdel('pdf:'+j.id+':'+n)}
   const U=held()?[]:unsent(j);let k=0;
   if(U.length){const pd=l.pics||(l.pics=(await SP.folder(d.id,'Photos')).id);l.ph=l.ph||{};if(!l.pn)l.pn=await used(pd);
     for(const{w,p}of U){step=`Sending photo ${++k} of ${U.length}`;paint();const b=await FF.pget(p.id).catch(()=>null);if(!b){l.ph[p.id]='missing';continue}
@@ -59,7 +67,7 @@ async function run(j){
 /* Decide what is due. Checked every few seconds, and when signal or the app comes back. */
 function due(j){const l=live(j);if(l.off||!FF.hasEntries(j)||!pending(j)||(problem[j.id]&&problem[j.id].kind==='pick'))return false;if(urgent.has(j.id))return true;
   const old=l.done||[],fresh=doneIds(j).some(i=>!old.includes(i));if(fresh&&changed(j)&&Date.now()-j.updated>SETTLE)return true;
-  if(j.sig&&!l.sg&&changed(j)&&Date.now()-j.updated>SETTLE)return true;
+  if(signs(j)>+(l.sg||0)&&changed(j)&&Date.now()-j.updated>SETTLE)return true;
   const from=l.last||(first[j.id]=first[j.id]||Date.now());return Date.now()-from>=EVERY}
 function tick(){if(!sending&&SP.who()&&!needSign&&Date.now()>=nextTry){const j=Object.values(FF.jobs()).find(due);if(j){run(j);return}}paint()}
 const now=j=>{urgent.add(j.id);nextTry=0;if(problem[j.id]&&problem[j.id].kind!=='pick')delete problem[j.id];tick()};
@@ -75,7 +83,7 @@ function say(j){const l=live(j),w=unsent(j).length,ph=w?` ${plural(w,'photo')} w
   const p=problem[j.id];if(p)return p.kind==='pick'?['Pick the site folder',p.why,'w']:['Not saved to SharePoint yet',p.text+ph,'w'];
   if(!FF.hasEntries(j))return['Ready to save to SharePoint','It starts after the first entry.',''];
   if(offline&&pending(j))return['No signal','Kept on this iPad. It will go up by itself when signal is back and the form is open.'+ph,'w'];
-  if(!pending(j))return[`Saved to SharePoint at ${t12(l.last)}`,(l.site?l.site.name:'')+(w?'.'+ph:'')+(l.fpBad?'. The signed PDF could not be made. Use Print / Save PDF.':''),'g'];
+  if(!pending(j))return[`Saved to SharePoint at ${t12(l.last)}`,(l.site?l.site.name:'')+(w?'.'+ph:'')+((l.bad||[]).length?`. Could not make: ${l.bad.join(', ')}. Use ${A.pdfs?'Make PDFs':'Print / Save PDF'}.`:''),'g'];
   return[l.last?`Last saved to SharePoint at ${t12(l.last)}`:'Not in SharePoint yet',(changed(j)?`New entries go up when you finish a ${A.one}, or by ${t12((l.last||first[j.id]||Date.now())+EVERY)}.`:'')+ph,'']}
 function paint(){const j=FF.cur(),inJob=!!j&&!$('#vJob').hidden,o=inJob?say(j):null,wh=SP.who(),wait=Object.values(FF.jobs()).filter(x=>!live(x).off&&FF.hasEntries(x)&&pending(x)).length;
   const key=JSON.stringify([inJob&&j.id,o,wh,needSign,wait,sending,held()]);if(key===shown)return;shown=key;
@@ -107,7 +115,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-lv],[data-
   if(d==='in')signin(j);
   else if(d==='out')FF.msg('Sign out of SharePoint?','Jobs stay on this iPad, but new entries won\'t go to the office until someone signs in.',[['Cancel',''],['Sign out','danger',()=>{SP.signOut();paint()}]]);
   else if(d==='now')now(j);else if(d==='pick')pick(j);else if(d==='more')options(j);else if(d==='on'){live(j).off=false;FF.persist();now(j)}});
-FF.live={now,pdfs:async(j,F)=>{const l=live(j);if(l.off)return;for(const f of F){try{await FF.pput('pdf:'+j.id+':'+f.name,new Blob([await f.arrayBuffer()],{type:'application/pdf'}));l.pdf=[...new Set([...(l.pdf||[]),f.name])]}catch(e){}}FF.persist();now(j)}};
+FF.live={now,pdfs:async(j,F)=>{const l=live(j);if(l.off)return;const fn=names(l),fk=l.fk=l.fk||{};for(const f of F){try{const n=fn[f.key]||f.name;await FF.pput('pdf:'+j.id+':'+n,new Blob([await f.arrayBuffer()],{type:'application/pdf'}));l.pdf=[...new Set([...(l.pdf||[]),n])];if(f.key){fn[f.key]=n;fk[f.key]=[j.updated,held()].join()}}catch(e){}}FF.persist();now(j)}};
 FF.shown=v=>{shown='';paint();v==='job'?remind():asked++};
 const wake=()=>setTimeout(()=>{nextTry=0;tick()},1200);
 addEventListener('online',wake);addEventListener('pageshow',wake);document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});setInterval(tick,5000);

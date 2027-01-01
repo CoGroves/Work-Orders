@@ -192,10 +192,13 @@ const other=(w,j)=>[reasonTxt(w),typTxt(w),setTxt(w),nsTxt(w,j),lnapl(w),dry(w,j
 const cnt=(j,s)=>j.wells.filter(w=>s==='gauged'?gauged(w):w.status===s).length;
 const custTxt=(w,j)=>w.status==='sampled'&&w.diam==='C'&&dia(w)>0&&!np(w,j)&&`${fmt(dia(w))}" well`;
 const X={np,typ,typTxt,custTxt,ns,gauged,calc,dry,lockOld,lnapl,other,samples,analyses,dates,dt:(d,t)=>t?fmtDate(d)+' '+t:'',hasNote:w=>w.diam==='C'&&w.status==='sampled'||repairs(w).length||w.notes||hasProduct(w)||w.ms||w.msd||w.dup};
-const MAKE={form:['Sampling form',async j=>PDFS.form(j,X,await FF.photos())],kdhe:['KDHE event summary',j=>PDFS.kdhe(j,X)],coc:['Chain of custody',j=>PDFS.coc(j,X)]};
+const MAKE={form:['Sampling form',async(j,ph=true)=>PDFS.form(j,X,ph?await FF.photos(j):[])],kdhe:['KDHE event summary',j=>PDFS.kdhe(j,X)],coc:['Chain of custody',j=>PDFS.coc(j,X)]};
+/* What ../shared/live.js saves by itself once the form is signed. The COC waits for the crew to sign it over. If samples change
+   after that, the signed COC is left alone until the crew signs again or makes a new one. */
+const custody=j=>((j.hands||[])[0]||{}).rs,autoPDFs=(j,ph)=>Object.entries(MAKE).filter(([k])=>k!=='coc'||(!setOnly(j)&&!(custody(j)&&j.signedKey&&j.signedKey!==cocKey(j)))).map(([k,v])=>[k,v[0],k!=='coc'||!!custody(j),()=>v[1](j,ph)]);
 async function makePDF(keys){
   const j=FF.cur();FF.msg('Making the PDF…','This takes a few seconds.',[]);
-  try{const F=[];for(const k of keys)F.push(await MAKE[k][1](j));F.forEach((f,i)=>f.label=MAKE[keys[i]][0]);FF.live&&FF.live.pdfs(j,F);
+  try{const F=[];for(const k of keys)F.push(await MAKE[k][1](j));F.forEach((f,i)=>{f.label=MAKE[keys[i]][0];f.key=keys[i]});FF.live&&FF.live.pdfs(j,F);
     if(F.length===1)FF.sendList('PDF is ready',F);else FF.sendList('PDFs are ready',F,{label:'Save all as one PDF',file:await PDFS.join(F,FF.base()+' MON.pdf')})}
   catch(e){console.error(e);FF.msg('Could not make the PDF',/room for/.test(e.message)?esc(e.message)+' Remove some, or split them between two jobs.':'Open the form once with signal so it can store the blank forms, then try again.')}
 }
@@ -265,6 +268,7 @@ FF.start({
     const z=cnt(j,'set');
     return [...(s.length||!z?[[`${s.filter(w=>w.time).length} of ${s.length}`,s.some(typ)?'samples taken':'wells sampled']]:[]),...(z?[[`${j.wells.filter(w=>w.status==='set'&&done(w,j)).length} of ${z}`,'HydraSleeves set']]:[]),...(s.some(w=>np(w,j))&&(!lastEvent(j)||s.some(w=>ns(w,j)))?[[`${s.filter(w=>ns(w,j)).length} of ${s.filter(w=>np(w,j)).length}`,'new sleeves set']]:[]),[cnt(j,'gauged')-z,'gauged only'],[cnt(j,'noaccess'),'not accessed'],...((s.length||z)&&s.every(w=>np(w,j)||typ(w))?[]:[[fmt(g)+' gal','purge water']]),[j.wells.filter(w=>w.newBailer).length,'new bailers'],...(B?[[B,'bolts replaced']]:[])]},
   prints:[],
+  pdfs:autoPDFs,signs:j=>(j.hands||[]).reduce((n,h)=>n+!!h.rs+!!h.cs,0),
   files:j=>[excel(j)]
 });
 }
