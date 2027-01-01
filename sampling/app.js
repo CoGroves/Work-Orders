@@ -53,6 +53,7 @@ const lnapl=w=>{if(!hasProduct(w))return'';const t=thick(w);return t==null?'LNAP
 
 function checks(w,j){
   const R=[],add=(ok,t,c)=>R.push({ok,t,c});
+  if(pics(w)){const a=!!FF.shotOf(w,LOC),b=!!FF.shotOf(w,COND);add(a&&b?true:null,a&&b?'Both photos taken':`Photo${a||b?'':'s'} still needed: ${[!a&&'from 10 ft away',!b&&'close-up'].filter(Boolean).join(' and ')}`)}
   if(w.status==='noaccess'){add(w.reason?true:null,'Reason recorded for no access');add(null,'Call the office for instructions');return R}
   const T=typ(w);
   if(T){
@@ -87,7 +88,12 @@ function checks(w,j){
   if(w.dup)add(true,'Label the duplicate bottles Dup. No well ID or time.','Blind sample for the lab');
   return R;
 }
+/* Two photos at every well that is gauged or sampled. Optional for taps, surface water and wells the crew couldn't get to.
+   LOC is also the file name that last.js looks for on the next visit. No digits in these names: live.js numbers the files. */
+const LOC='Location',COND='Well condition',pics=w=>w.status!=='noaccess'&&!typ(w);
+const noPics=(w,j)=>pics(w)&&FF.shotDue(w,j)?[[LOC,'10 ft photo'],[COND,'close-up']].filter(([k])=>!FF.shotOf(w,k)).map(x=>x[1]):[];
 const done=(w,j)=>{
+  if(noPics(w,j).length)return false;
   if(w.status==='noaccess')return !!w.reason;
   if(typ(w))return !!w.time&&(typ(w)==='G'||!!w.start);
   const lock=!w.lock||!!(w.lockOk||w.lockActual),g=num(w.swl)!=null&&num(w.td)!=null;
@@ -130,6 +136,7 @@ function card(w,j){
   if(w.diam==='5'||w.diam==='6'){w.dcustom=w.diam;w.diam='C'} /* jobs saved before Custom replaced these buttons */
   return `<div class="two sec">${f('Well ID','id',w.id,{t:'text'})}${f('Date','date',w.date||j.date,{t:'date'})}</div>
   <div class="sec">${seg('status',ST.filter(s=>!isType(w)||s[0]==='sampled'||s[0]==='noaccess'||s[0]===w.status),w.status,'s2')}</div>
+  <div class="sec"><div class="lab">Photos</div><div class="shots"><div class="shot last" data-last></div>${FF.shot('1. From about 10 ft away','Show a building, pole or curb that helps find the well.',LOC,{opt:!pics(w)})}${FF.shot('2. Close-up','Show the condition of the well.',COND,{opt:!pics(w)})}</div></div>
   ${acc?'':`<div class="sec"><div class="lab">Why? <span class="mute">Call the office for instructions.</span></div>${seg('reason',[['Not located','Not located'],['Covered','Covered'],['No permission','No permission'],['Damaged','Damaged']],w.reason)}<div style="margin-top:8px">${f('Or type the reason','reason',w.reason,{t:'text'})}</div></div>`}
   ${smp?`<div class="sec"><div class="lab">Well diameter or type</div>${seg('diam',DIAM,w.diam,'s3')}${w.diam==='C'?`<div style="margin-top:10px">${f('Inside diameter (in)','dcustom',w.dcustom,{ph:'e.g. 3'})}</div>`:''}</div>`:''}
   ${smp&&!T?`<div class="sec">${methodBtns('data-wm',!pg)}</div>`:''}
@@ -144,7 +151,7 @@ function card(w,j){
   ${acc?`<div class="sec two">${smp&&np(w,j)?chk('New sleeve set','newSleeve',w.newSleeve):''}${well||w.newBailer?chk('New bailer','newBailer',w.newBailer):''}${smp?chk('Dup taken here','dup',w.dup)+chk('MS','ms',w.ms)+chk('MSD','msd',w.msd):''}</div>`:''}
   ${T&&!repairs(w).length?'':`<details class="more sec" ${repairs(w).length?'open':''}><summary>Well repairs and parts</summary><div class="two" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))">${REP.map(r=>ctr(r[1],r[0],w[r[0]])).join('')}${FLG.map(r=>chk(r[1],r[0],w[r[0]])).join('')}</div></details>`}
   <div class="sec">${f('Notes','notes',w.notes,{t:'text',ph:'Odor, sheen, color, damage…'})}</div>
-  <div class="sec">${cam('Take photo','')}</div>`;
+  <div class="sec">${cam('Add another photo','')}</div>`;
 }
 /* ---------- chain of custody ---------- */
 const split=t=>String(t||'').split(';').map(x=>x.trim()).filter(Boolean);
@@ -203,7 +210,7 @@ async function makePDF(keys){
   catch(e){console.error(e);FF.msg('Could not make the PDF',/room for/.test(e.message)?esc(e.message)+' Remove some, or split them between two jobs.':'Open the form once with signal so it can store the blank forms, then try again.')}
 }
 function pdfMenu(){
-  const j=FF.cur(),so=setOnly(j),M=Object.entries(MAKE).filter(([k])=>k!=='coc'||!so),open=j.wells.filter(w=>!done(w,j)).map(w=>w.id||'new well'),h=(j.hands||[])[0]||{},nn=lastEvent(j)?[]:j.wells.filter(w=>w.status==='sampled'&&np(w,j)&&!w.newSleeve).map(w=>w.id),short=j.wells.filter(w=>typ(w)==='D'&&ran(w)!=null&&ran(w)<RUN).map(w=>w.id),lowW=j.wells.filter(w=>{const p=back(w,j);return p!=null&&!isBack(p)}).map(w=>w.id),soon=j.wells.filter(w=>early(w,j)).map(w=>w.id),dom=firstEvent(j)?j.wells.filter(w=>typ(w)==='D').map(w=>w.id):[],I=[dom.length&&`Reminder: KDHE needs a Domestic Well Contact Form with this report for ${dom.join(', ')}.`,lowW.length&&`Water less than ${BACK}% back before sampling: ${lowW.join(', ')}. Put the recharge rate in the notes and contact the KDHE project manager.`,soon.length&&`Bailed dry and sampled less than 2 hours later: ${soon.join(', ')}.`,short.length&&`Water ran less than ${RUN} minutes: ${short.join(', ')}.`,nn.length&&`New sleeve not marked: ${nn.join(', ')}.`,open.length&&`Not finished: ${open.join(', ')}.`,!j.staff&&'Field staff name is blank.',!j.sig&&'The field staff signature is missing.',!j.freq&&'KDHE summary: event frequency is not picked.',!so&&!h.rs&&'COC: not signed as relinquished yet.',...cocIssues(j).map(x=>'COC: '+x)].filter(Boolean);
+  const j=FF.cur(),so=setOnly(j),M=Object.entries(MAKE).filter(([k])=>k!=='coc'||!so),open=j.wells.filter(w=>!done(w,j)).map(w=>w.id||'new well'),h=(j.hands||[])[0]||{},nn=lastEvent(j)?[]:j.wells.filter(w=>w.status==='sampled'&&np(w,j)&&!w.newSleeve).map(w=>w.id),short=j.wells.filter(w=>typ(w)==='D'&&ran(w)!=null&&ran(w)<RUN).map(w=>w.id),lowW=j.wells.filter(w=>{const p=back(w,j);return p!=null&&!isBack(p)}).map(w=>w.id),soon=j.wells.filter(w=>early(w,j)).map(w=>w.id),dom=firstEvent(j)?j.wells.filter(w=>typ(w)==='D').map(w=>w.id):[],I=[dom.length&&`Reminder: KDHE needs a Domestic Well Contact Form with this report for ${dom.join(', ')}.`,lowW.length&&`Water less than ${BACK}% back before sampling: ${lowW.join(', ')}. Put the recharge rate in the notes and contact the KDHE project manager.`,soon.length&&`Bailed dry and sampled less than 2 hours later: ${soon.join(', ')}.`,short.length&&`Water ran less than ${RUN} minutes: ${short.join(', ')}.`,nn.length&&`New sleeve not marked: ${nn.join(', ')}.`,j.wells.some(w=>noPics(w,j).length)&&`Photos missing: ${j.wells.filter(w=>noPics(w,j).length).map(w=>`${w.id||'new well'} (${noPics(w,j).join(', ')})`).join(', ')}.`,open.length&&`Not finished: ${open.join(', ')}.`,!j.staff&&'Field staff name is blank.',!j.sig&&'The field staff signature is missing.',!j.freq&&'KDHE summary: event frequency is not picked.',!so&&!h.rs&&'COC: not signed as relinquished yet.',...cocIssues(j).map(x=>'COC: '+x)].filter(Boolean);
   FF.msg('Make PDFs',`${I.length?`<div class="warn" style="margin:0 0 14px">${I.map(esc).join('<br>')}</div>`:''}<div style="display:grid;gap:10px">${M.map(([k,v])=>`<button type="button" class="btn" data-mk="${k}">${v[0]}</button>`).join('')}<button type="button" class="btn pri" data-mk="${M.map(m=>m[0]).join()}">${so?'Both':'All three'}</button></div>`,[['Close','']]);
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>makePDF(b.dataset.mk.split(',')));
 }
@@ -258,6 +265,7 @@ FF.start({
   card,checks,done,side,
   sum:(w,j)=>w.status==='noaccess'?`Not accessed${w.reason?': '+w.reason:''}`:[w.status==='gauged'?'Gauged only':setTxt(w)||np(w,j)&&(ns(w,j)?'HydraSleeve, new one set':'HydraSleeve'),typ(w)&&(typ(w)==='G'?'Grab sample':'Domestic/spigot'),!typ(w)&&filled(w.swl)&&'SWL '+w.swl,!typ(w)&&filled(w.td)&&'TD '+w.td,w.status==='sampled'&&w.time&&t12(w.time),(w.photos||[]).length&&n1(w.photos.length,'photo')].filter(Boolean).join(' · ')||(w.lock?'Lock '+w.lock:''),
   after(w,j,el){
+    FF.last&&FF.last(w,j,el);
     const c=calc(w),a=el.querySelector('[data-calc]');if(a)a.textContent=c==null?'3 well volumes':`Calculated ${fmt(c)} gal`;
     const d=el.querySelector('[data-dry]');if(d)d.innerHTML=!w.dry&&dry(w,j)?`<span class="ref">${dry(w,j)==='Y'?'Yes':'No'}, from the gallons</span>`:'';
     const p=el.querySelector('[data-lnapl]');if(p)p.textContent=hasProduct(w)?`${lnapl(w)}. Call the project manager. KDHE decides whether to collect a product sample.`:'';
